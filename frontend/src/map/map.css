@@ -40,6 +40,7 @@
 .rk-legend [data-line='ride']::before { height: 2px; background: var(--rk-map-rider); }
 .rk-legend [data-line='review']::before { background: var(--rk-map-pending); }
 .rk-legend [data-line='use']::before { background: var(--rk-map-accepted); }
+.rk-legend [data-line='removed']::before { height: 4px; background: radial-gradient(circle, var(--rk-map-rejected) 2px, transparent 2.5px) 0 / 8px 4px; }
 
 .rk-map__credit {
   position: absolute;
@@ -84,6 +85,17 @@
 .rk-number-mark[data-tone='use'] span { background: var(--rk-map-accepted); }
 .rk-number-mark[aria-pressed='true'] { z-index: 4; }
 .rk-number-mark:focus-visible { z-index: 5; outline-offset: -4px; }
+
+/* A ring around the place that is being looked at. */
+.rk-spot {
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--rk-text);
+  border-radius: 50%;
+  outline: 3px solid var(--rk-map-bg);
+  pointer-events: none;
+}
 
 .rk-control-mark {
   z-index: 1;

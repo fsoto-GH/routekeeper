@@ -3,6 +3,8 @@ export class ApiError extends Error {
     message: string,
     /** HTTP status, or 0 when the server could not be reached. */
     readonly status: number,
+    /** Whether the message is the server's own, so its outcome is known. */
+    readonly explained = false,
   ) {
     super(message);
     this.name = "ApiError";
@@ -20,12 +22,16 @@ export function retryText(header: string | null): string | null {
   return `Try again in ${n} ${unit}${n === 1 ? "" : "s"}.`;
 }
 
+/** The server's own sentence, or "" when the answer is not ours. */
+export function detailOf(body: unknown): string {
+  return typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string"
+    ? body.detail.trim()
+    : "";
+}
+
 /** The sentence to show for a failed request. `body` is the parsed answer, if it was JSON. */
 export function errorMessage(body: unknown, retryAfter: string | null): string {
-  const detail =
-    typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string"
-      ? body.detail.trim()
-      : "";
+  const detail = detailOf(body);
   const retry = retryText(retryAfter);
   if (!retry) return detail || UNEXPECTED;
   // The exact wait replaces a vaguer "try again" from the server.

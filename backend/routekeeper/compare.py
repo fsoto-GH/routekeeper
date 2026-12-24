@@ -16,10 +16,13 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
+
 from .geo.clean import CleanRide, clean_ride, parse_file
 from .geo.core import Fix, InputError
 from .geo.deviations import Analysis, Deviation, analyse, controle_points
 from .geo.match import match_ride
+from .geo.splice import track_along
 from .rwgps import RwgpsClient, RwgpsError, trip_fixes
 
 
@@ -36,8 +39,26 @@ def compare_ride(route: dict, ride: CleanRide) -> Analysis:
         raise InputError("the ride has no usable GPS points")
     match = match_ride([p["y"] for p in track], [p["x"] for p in track], ride)
     result = analyse(match, controle_points(route))
+    _to_track_distances(result, match.route.orig_along, track_along(track))
     result.stats.update(ride.stats)
     return result
+
+
+def _to_track_distances(a: Analysis, matched: np.ndarray, track: np.ndarray) -> None:
+    """Restate places on the route in the distances the rest of the program uses.
+
+    The matcher works on a flat projection.  Its distances drift from the real
+    ones by more than 100 m over 400 km, enough to cut a change in at the wrong
+    place.
+    """
+    real = lambda m: round(float(np.interp(m, matched, track)), 1)
+    length = float(track[-1])
+    for d in a.deviations:
+        d.route_from_m, d.route_to_m = real(d.route_from_m), real(d.route_to_m)
+        d.route_len_m = round(d.route_to_m - d.route_from_m + (length if d.crosses_start else 0.0), 1)
+    if a.start_offset_m is not None:
+        a.start_offset_m = real(a.start_offset_m)
+    a.route_length_m = round(length, 1)
 
 
 def id_from(text: str, kind: str) -> str:
@@ -49,7 +70,7 @@ def id_from(text: str, kind: str) -> str:
 
 
 def _describe(d: Deviation) -> str:
-    where = f"km {d.route_from_m / 1000:.1f}-{d.route_to_m / 1000:.1f}"
+    where = f"{d.route_from_m / 1000:.1f}-{d.route_to_m / 1000:.1f} km"
     if d.kind == "gap":
         return f"{where}: no ride data for {d.route_len_m / 1000:.1f} km of the route"
     text = (f"{where}: route {d.route_len_m / 1000:.1f} km, ridden {d.rider_len_m / 1000:.1f} km "
@@ -59,7 +80,7 @@ def _describe(d: Deviation) -> str:
 
 def report(a: Analysis) -> str:
     lines = [f"Route {a.route_length_m / 1000:.1f} km, ridden {'in reverse' if a.direction == 'reverse' else 'forward'}"
-             + (f" from km {a.start_offset_m / 1000:.1f}" if a.start_offset_m is not None else "")
+             + (f" from {a.start_offset_m / 1000:.1f} km" if a.start_offset_m is not None else "")
              + f", {a.coverage_pct:.1f}% of it covered"]
     titles = {"detour": "Detours (possible route changes)", "gap": "Not covered by the ride",
               "controle": "Stops at a controle", "spur": "Out and back (shops, wrong turns, added legs)"}

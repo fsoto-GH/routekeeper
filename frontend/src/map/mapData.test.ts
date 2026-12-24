@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { Difference, LatLon } from "../api/types";
 import { boundsOf } from "../lib/geo";
 import { comparison, difference } from "../test/fixture";
-import { controlMarks, differenceFeatures, linesFeature, numberMarks, viewBounds } from "./mapData";
+import { controlMarks, differenceFeatures, distanceFeatures, linesFeature, numberMarks, routeFeature, viewBounds } from "./mapData";
 import { lineLayers } from "./mapStyles";
+import { arrowLayers } from "./arrows";
 import { spreadOffsets, type Point } from "./spread";
 
 const { differences, route } = comparison;
@@ -18,14 +20,34 @@ describe("difference lines", () => {
     expect(props({ 3: "keep" })[3]).toMatchObject({ tone: "quiet", pattern: "dashed" });
   });
 
-  it("follow the ride for a detour, and the route for a gap or a skipped section", () => {
-    const skip = difference(5, { kind: "skip" });
-    const [detour, gap, skipped] = differenceFeatures([difference(5), difference(4), skip], {}).features;
-    const start = (f: typeof detour) => (f.geometry as GeoJSON.LineString).coordinates[0];
-    expect(start(detour)).toEqual([...difference(5).ride_line[0]].reverse());
-    expect(start(gap)).toEqual([...difference(4).route_line[0]].reverse());
-    expect(start(skipped)).toEqual([...skip.route_line[0]].reverse());
-    expect(skipped.properties).toMatchObject({ tone: "review", pattern: "dotted", width: 6 });
+  const drawn = (d: Difference, decisions: Parameters<typeof differenceFeatures>[1] = {}) =>
+    differenceFeatures([d], decisions).features.map((f) => {
+      const [lon, lat] = (f.geometry as GeoJSON.LineString).coordinates[1];
+      const on = (line: LatLon[]) => line[1]?.[0] === lat && line[1][1] === lon;
+      return `${on(d.ride_line) ? "ride" : on(d.route_line) ? "route" : "?"} ${f.properties!.tone} ${f.properties!.pattern}`;
+    });
+
+  it("follow the ride, or the route where there is no ride", () => {
+    expect(drawn(difference(5))).toEqual(["ride review solid"]);
+    expect(drawn(difference(4))).toEqual(["route quiet dotted"]);
+  });
+
+  it("show both lines of a skipped section until it is decided", () => {
+    expect(drawn(difference(5, { kind: "skip" }))).toEqual(["route review dotted", "ride review solid"]);
+  });
+
+  it.each(["detour", "skip"] as const)("are green only for what goes in the copy (%s)", (kind) => {
+    const d = difference(5, { kind });
+    expect(drawn(d, { 5: "use" })).toEqual(["route quiet removed", "ride use solid"]);
+    expect(drawn(d, { 5: "keep" })).toEqual(["ride quiet dashed"]);
+  });
+
+  it("take the place of the route they leave out", () => {
+    const pieces = (decisions: Parameters<typeof differenceFeatures>[1]) => routeFeature(route, differences, decisions).geometry.coordinates;
+    expect(pieces({ 5: "keep" })).toHaveLength(1);
+    expect(pieces({ 5: "use" })).toHaveLength(2);
+    expect(pieces({ 3: "use", 5: "use" })).toHaveLength(3);
+    expect(arrowLayers().at(-1)!.filter).toEqual(["!=", ["get", "pattern"], "removed"]);
   });
 
   it("are left out when there is nothing to draw", () => {
@@ -39,6 +61,18 @@ describe("marks", () => {
     expect(numberMarks(differences, {}).map((m) => m.n)).toEqual([1, 2, 3, 4, 5]);
     expect(numberMarks([difference(1, { ride_line: [], route_line: [] })], {})).toEqual([]);
     expect(numberMarks([difference(1, { ride_line: [], route_line: [[42, -88]] })], {})[0].at).toEqual([42, -88]);
+  });
+
+  it("marks every whole kilometre or mile, at the server's distances", () => {
+    // Two points only, and a length that is not the one worked out here.
+    const road = { track: [[42, -88], [42, -87]] as [number, number][], length_m: 100_500 };
+    const marks = distanceFeatures(road, "km").features;
+    expect(marks).toHaveLength(100);
+    expect(marks[49].properties).toEqual({ text: "50 km", step: 10 });
+    expect([marks[0], marks[4], marks[39], marks[99]].map((m) => m.properties!.step)).toEqual([1, 5, 20, 100]);
+    expect((marks[49].geometry as GeoJSON.Point).coordinates[0]).toBeCloseTo(-88 + 50 / 100.5, 6);
+    expect(distanceFeatures(road, "mi").features.at(-1)!.properties!.text).toBe("62 mi");
+    expect(distanceFeatures(route, "km").features).toHaveLength(166);
   });
 
   it("joins controls at the same spot", () => {
@@ -56,9 +90,9 @@ it("shows both lines of the selected difference, or the whole route", () => {
 
 it("draws the ride over the route and differences on top", () => {
   const layers = lineLayers((name) => name);
-  expect(layers.slice(0, 2).map((l) => l.id)).toEqual(["rk-route", "rk-ride"]);
-  expect(layers[0].paint!["line-color"]).toBe("--rk-map-route");
-  expect(layers.slice(2).every((l) => l.source === "rk-differences")).toBe(true);
+  expect(layers.slice(0, 3).map((l) => l.id)).toEqual(["rk-difference-removed", "rk-route", "rk-ride"]);
+  expect(layers[1].paint!["line-color"]).toBe("--rk-map-route");
+  expect(layers.slice(3).every((l) => l.source === "rk-differences")).toBe(true);
 });
 
 describe("spreading marks", () => {

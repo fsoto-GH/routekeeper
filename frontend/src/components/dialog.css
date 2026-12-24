@@ -1,0 +1,30 @@
+.rk-dialog {
+  width: min(520px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  border: 1px solid var(--rk-border-strong);
+  border-radius: var(--rk-radius-lg);
+  background: var(--rk-surface);
+  color: var(--rk-text);
+}
+.rk-dialog::backdrop { background: var(--rk-scrim); }
+.rk-dialog h2 { font-size: 1.25rem; }
+.rk-dialog h2:focus { outline: none; } /* focused by script, to announce the step */
+
+/* ── Phone: a sheet at the bottom. Keep this block last ── */
+@media (max-width: 700px) {
+  .rk-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+    margin: auto 0 0;
+    --rk-dialog-side: 16px;
+    --rk-dialog-bottom: max(24px, env(safe-area-inset-bottom));
+    padding-top: 20px;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+}

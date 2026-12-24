@@ -154,6 +154,15 @@ def test_rate_limiter_window():
     assert len(lim._hits) == 2
 
 
+def test_rides_can_be_found_by_name():
+    c, up = site(**OAUTH)
+    sign_in(c)
+    assert c.get("/api/rides", params={"name": " Pre & ride "}).status_code == 200
+    assert up.calls[-1].url.params["name"] == "Pre & ride"
+    c.get("/api/rides")
+    assert "name" not in up.calls[-1].url.params
+
+
 def test_sign_in_rides_and_sign_out():
     c, up = site(**OAUTH)
     assert c.get("/api/session").json() == {"can_connect": True, "connected": False, "name": None}

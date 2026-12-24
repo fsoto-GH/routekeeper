@@ -10,16 +10,21 @@ Cleaning:
 from __future__ import annotations
 
 import io
+import math
+import struct
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 from xml.etree import ElementTree
 
 import numpy as np
 
-from .core import Fix, InputError, haversine_m
+from .core import EARTH_R, Fix, InputError
+from .fit import Unusual, read_points
 
 SEMICIRCLE_TO_DEG = 180.0 / 2**31
+FIT_EPOCH = datetime(1989, 12, 31, tzinfo=timezone.utc)
+FIT_CLOCK_SET = 0x10000000  # smaller times count from when the device was switched on
 TOO_MANY = "that ride has too many points to compare"
 
 
@@ -127,6 +132,32 @@ def parse_gpx(data: bytes | str, max_points: Optional[int] = None) -> list[list[
 
 def parse_fit(data: bytes, max_points: Optional[int] = None) -> list[list[Fix]]:
     """Record messages from a FIT activity, split at timer stop events."""
+    try:
+        return _parse_plain_fit(data, max_points)
+    except (Unusual, struct.error, IndexError, ValueError) as e:
+        if isinstance(e, InputError):
+            raise
+    return _parse_any_fit(data, max_points)
+
+
+def _parse_plain_fit(data: bytes, max_points: Optional[int]) -> list[list[Fix]]:
+    segments: list[list[Fix]] = [[]]
+    count = 0
+    for p in read_points(data):
+        if p is None:
+            segments.append([])
+            continue
+        count += 1
+        if max_points and count > max_points:
+            raise InputError(TOO_MANY)
+        when = FIT_EPOCH + timedelta(seconds=p.time) if p.time is not None and p.time >= FIT_CLOCK_SET else None
+        segments[-1].append(Fix(p.lat * SEMICIRCLE_TO_DEG, p.lon * SEMICIRCLE_TO_DEG, when,
+                                None if p.altitude is None else p.altitude / 5 - 500))
+    return [s for s in segments if s]
+
+
+def _parse_any_fit(data: bytes, max_points: Optional[int]) -> list[list[Fix]]:
+    """The same with a complete FIT library, which is slower."""
     import fitdecode
 
     segments: list[list[Fix]] = []
@@ -180,7 +211,10 @@ def parse_file(data: bytes, filename: str, max_points: Optional[int] = None) -> 
 # ── Cleaning ─────────────────────────────────────────────────────────────────
 
 def _dist(a: Fix, b: Fix) -> float:
-    return float(haversine_m(a.lat, a.lon, b.lat, b.lon))
+    """core.haversine_m for one pair of points, where plain math is over ten times faster than numpy."""
+    p1, p2 = math.radians(a.lat), math.radians(b.lat)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b.lon - a.lon) / 2) ** 2
+    return 2 * EARTH_R * math.asin(math.sqrt(min(h, 1.0)))
 
 
 def _dt(a: Fix, b: Fix) -> Optional[float]:

@@ -36,7 +36,11 @@ def checked_route(route: dict) -> dict:
                  for a, b in zip(track, track[1:]))
     if len(track) > MAX_ROUTE_POINTS or length > MAX_ROUTE_M:
         raise InputError("that route is too long to compare")
-    return {**route, "track_points": track}
+    out = {**route, "track_points": track}
+    if len(track) != len(route["track_points"]):
+        # The cues' indices no longer fit, so let them be placed by position.
+        out["course_points"] = [{k: v for k, v in c.items() if k != "i"} for c in route.get("course_points") or []]
+    return out
 
 
 def _local_date(fix: Fix) -> Optional[date]:

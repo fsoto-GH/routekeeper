@@ -26,20 +26,6 @@
 .rk-panel h2 { font-size: var(--rk-text-lg); line-height: 1.45; }
 
 /* ── Route ── */
-.rk-field { display: flex; flex-direction: column; gap: 6px; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
-.rk-field input {
-  width: 100%;
-  height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--rk-border-strong);
-  border-radius: var(--rk-radius);
-  background: var(--rk-input-bg);
-  color: var(--rk-text);
-  font: inherit;
-  font-size: var(--rk-text-md);
-}
-.rk-field input::placeholder { color: var(--rk-text-muted); opacity: 1; }
-.rk-field input[aria-invalid='true'] { border-color: var(--rk-danger-text); }
 .rk-preview { display: flex; flex-direction: column; gap: var(--rk-space-3); }
 .rk-preview__facts { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .rk-preview__facts strong { min-width: 0; overflow-wrap: anywhere; }
@@ -47,6 +33,10 @@
 .rk-sketch { width: 100%; height: 232px; border-radius: var(--rk-radius); background: var(--rk-map-bg); }
 .rk-sketch path { fill: none; stroke: var(--rk-map-route); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .rk-sketch rect { fill: var(--rk-bg); stroke: var(--rk-text); stroke-width: 2; }
+
+.rk-recent { display: flex; flex-direction: column; gap: 10px; }
+.rk-recent h3 { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-recent .rk-link { align-self: flex-start; }
 
 /* ── Ride ── */
 .rk-tabs {
@@ -116,40 +106,36 @@
 .rk-files li > span { min-width: 0; overflow-wrap: anywhere; }
 .rk-files .rk-link { flex: none; align-self: center; margin: 0; }
 
+/* ── An earlier copy ── */
+.rk-lookup__row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.rk-lookup__row .rk-field { flex: 1 1 260px; }
+
 /* ── Compare ── */
 .rk-start__action { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 20px; }
 .rk-start__action .rk-alert { grid-column: 1 / -1; }
 .rk-start__buttons { display: flex; gap: 8px; }
 .rk-start__buttons .rk-btn--primary { min-width: 200px; }
 .rk-start__hint { color: var(--rk-text-2); }
-.rk-start__buttons [aria-disabled='true'] { display: flex; align-items: center; justify-content: center; gap: 10px; }
-@media (prefers-reduced-motion: no-preference) {
-  .rk-start__buttons [aria-disabled='true']::before {
-    content: '';
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--rk-border-strong);
-    border-top-color: var(--rk-accent);
-    border-radius: 50%;
-    animation: rk-turn 0.9s linear infinite;
-  }
-}
-@keyframes rk-turn { to { transform: rotate(1turn); } }
 
 /* ── Phone: keep this block last ── */
 @media (max-width: 700px) {
-  .rk-start { display: flex; overflow: hidden; }
-  .rk-start form { flex: 1 1 0; min-width: 0; max-width: none; padding: 0; gap: 0; }
-  .rk-start__form { flex: 1 1 0; min-height: 0; overflow: auto; gap: 14px; padding: 20px 16px; }
+  .rk-start form { min-height: 100%; max-width: none; padding: 20px 0 0; gap: 14px; }
+  .rk-start__form { gap: 14px; padding: 0 16px; }
+  .rk-lookup { margin: 0 16px 6px; }
   .rk-start__intro h1 { font-size: var(--rk-text-xl); }
   .rk-start__cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .rk-panel { padding: 16px; }
-  .rk-field input { font-size: 1rem; } /* smaller text makes iOS zoom in */
   .rk-sketch { display: none; }
   .rk-rides { max-height: none; }
   .rk-drop { min-height: 120px; }
+  /* Always in view, with everything else scrolling behind it. */
   .rk-start__action {
-    flex: none;
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: auto;
+    background: var(--rk-bg);
     grid-template-columns: minmax(0, 1fr);
     padding: 12px 16px max(28px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--rk-border);
@@ -164,3 +150,9 @@
     clip-path: inset(50%);
   }
 }
+
+/* ── The tab that was opened to sign in ── */
+.rk-signed-in { max-width: 480px; margin: 0 auto; padding: 20vh 24px 24px; display: flex; flex-direction: column; gap: 12px; }
+.rk-signed-in h1 { font-size: var(--rk-text-xl); }
+.rk-signed-in p { color: var(--rk-text-2); }
+.rk-signed-in p:first-child { color: var(--rk-text); font-family: var(--rk-font-heading); font-weight: 500; }

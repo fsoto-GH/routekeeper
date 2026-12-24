@@ -157,3 +157,29 @@ def test_device_off_on_a_loop_is_reported(start, reverse):
     expected = (start - 5000 if reverse else start + 3000) % 13000
     assert gap.route_from_m == pytest.approx(expected, abs=75)
     assert a.coverage_pct == pytest.approx(100 * 11 / 13, abs=1.5)
+
+
+BIG = [(0, 0), (30_000, 0), (30_000, 30_000), (0, 30_000), (0, 300)]
+
+
+@pytest.mark.parametrize("way, rode, expected", [
+    (BIG, BIG, True),
+    (BIG, BIG[::-1], False),
+    ([(0, 0), (60_000, 0), (0, 0)], [(0, 0), (60_000, 0), (0, 0)], None),  # out and back: every piece fits both ways
+    (BIG[:3], BIG[:2], None),                                              # too short to be worth it
+])
+def test_direction_from_samples(way, rode, expected):
+    from routekeeper.geo import match as m
+    fwd = m.prepare_route(*route_latlon(way))
+    rev = m.prepare_route(*route_latlon(way), proj=fwd.proj, reverse=True)
+    assert m._direction(fwd, rev, clean_ride([ride(rode, speed=9)]), m.MatchOptions()) is expected
+
+
+def test_direction_is_left_open_when_the_samples_disagree():
+    from routekeeper.geo import match as m
+    # A figure of eight with the second loop ridden the other way round.
+    eight = [(0, 0), (15_000, 0), (15_000, 15_000), (0, 15_000), (0, 0), (-15_000, 0), (-15_000, -15_000), (0, -15_000), (0, 0)]
+    fwd = m.prepare_route(*route_latlon(eight))
+    rev = m.prepare_route(*route_latlon(eight), proj=fwd.proj, reverse=True)
+    rode = eight[:5] + eight[5:-1][::-1] + eight[-1:]
+    assert m._direction(fwd, rev, clean_ride([ride(rode, speed=9)]), m.MatchOptions()) is None

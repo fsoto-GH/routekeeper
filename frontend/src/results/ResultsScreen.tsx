@@ -1,23 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Comparison, Difference } from "../api/types";
-import { isChange, toggleDecision, undecided, type Decision, type Decisions } from "../lib/decisions";
+import type { Comparison, Copy, Difference } from "../api/types";
+import { chosenDifferences, isChange, toggleDecision, toneOf, undecided, type Decision, type Decisions } from "../lib/decisions";
+import { sideTripText, toggleSideTrip, withoutSideTrips, type LeftOut } from "../lib/sideTrips";
 import type { Units } from "../lib/units";
-import { copyStatus, KIND_TEXT, lowerFirst, mapLabel, placeText, rideSummary } from "../lib/wording";
-import { MapPane } from "../map/MapPane";
+import { copyFacts, copyStatus, kindText, likenessText, lowerFirst, mapLabel, rideSummary, spanText } from "../lib/wording";
+import { comparisonDrawing, viewBounds, type MapBase } from "../map/mapData";
+import { MapPane, type LegendItem } from "../map/MapPane";
+import { useRoads } from "../roads/useRoads";
+import { CopyAction } from "./copy/CopyAction";
+import { CopyDialog } from "./copy/CopyDialog";
+import { useCopy } from "./copy/useCopy";
 import { DifferenceItem } from "./DifferenceItem";
 import "./results.css";
 
 interface Props {
   comparison: Comparison;
   units: Units;
+  onRestart: () => void;
+  /** Show what changed in a copy, right after it is made or later. */
+  onShowCopy: (copy: Copy) => void;
 }
 
-export function ResultsScreen({ comparison, units }: Props) {
-  const { route, differences } = comparison;
+export function ResultsScreen({ comparison, units, onRestart, onShowCopy }: Props) {
+  const { route } = comparison;
+  const [leftOut, setLeftOut] = useState<LeftOut>({});
+  const [offRoads, setOffRoads] = useState<ReadonlySet<number>>(new Set());
+  const trimmed = useMemo(
+    () => comparison.differences.map((d) => withoutSideTrips(d, leftOut[d.n])),
+    [comparison, leftOut],
+  );
+  const { differences, answers } = useRoads(route, trimmed, offRoads);
+  const current = { ...comparison, differences };
   const [decisions, setDecisions] = useState<Decisions>({});
   const [selected, setSelected] = useState<number | null>(() => undecided(differences, {})[0]?.n ?? null);
   const [viewKey, setViewKey] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
+  const chosen = chosenDifferences(differences, decisions);
+  const matching = chosen.some((d) => !answers[d.n]);
+  const copy = useCopy(comparison, chosen, onShowCopy);
 
   useEffect(() => title.current?.focus(), []);
 
@@ -34,14 +54,29 @@ export function ResultsScreen({ comparison, units }: Props) {
   };
   const decide = (n: number, choice: Decision) => setDecisions((d) => toggleDecision(d, n, choice));
 
+  const switchSideTrip = (n: number, trip: number) => setLeftOut((l) => toggleSideTrip(l, n, trip));
+  const switchRoads = (n: number) =>
+    setOffRoads((off) => {
+      const next = new Set(off);
+      if (!next.delete(n)) next.add(n);
+      return next;
+    });
+  const sideTripsOf = (n: number) => {
+    const d = comparison.differences.find((x) => x.n === n)!;
+    return d.side_trips.map((t, i) => ({ text: sideTripText(d, t, units), leftOut: leftOut[n]?.includes(i) ?? false }));
+  };
+
   const markLabels = useMemo(
     () =>
       Object.fromEntries(
-        differences.map((d) => [d.n, `Difference ${d.n}: ${lowerFirst(KIND_TEXT[d.kind])}, ${lowerFirst(placeText(d.near, units))}`]),
+        differences.map((d) => [d.n, `Difference ${d.n}: ${lowerFirst(kindText(d))}, ${spanText(d, units)}`]),
       ),
     [differences, units],
   );
   const summary = rideSummary(comparison);
+  const base = useMemo<MapBase>(() => ({ route, rideLines: comparison.ride.lines }), [comparison, route]);
+  const drawing = useMemo(() => comparisonDrawing(route, differences, decisions), [route, differences, decisions]);
+  const view = useMemo(() => viewBounds({ ...comparison, differences }, selected), [comparison, differences, selected]);
 
   const list = (items: Difference[]) => (
     <ul className="rk-items">
@@ -49,11 +84,16 @@ export function ResultsScreen({ comparison, units }: Props) {
         <DifferenceItem
           key={d.n}
           difference={d}
+          sideTrips={sideTripsOf(d.n)}
+          roads={answers[d.n]}
+          followsRoads={!offRoads.has(d.n)}
           decisions={decisions}
           selected={d.n === selected}
           units={units}
           onSelect={select}
           onDecide={decide}
+          onSideTrip={switchSideTrip}
+          onRoads={switchRoads}
         />
       ))}
     </ul>
@@ -84,23 +124,38 @@ export function ResultsScreen({ comparison, units }: Props) {
             </section>
           )}
         </div>
-        <div className="rk-side__action">
-          <button type="button" className="rk-btn rk-btn--primary" disabled aria-describedby="copy-status">
-            Create an edited copy
-          </button>
-          <p id="copy-status" role="status">{copyStatus(comparison, decisions, units)}</p>
-        </div>
+        <CopyAction
+          state={copy}
+          onShowCopy={onShowCopy}
+          ready={chosen.length > 0 && undecided(differences, decisions).length === 0 && !matching}
+          status={matching && !undecided(differences, decisions).length ? "Putting your line on the roads..." : copyStatus(current, decisions, units)}
+          likeness={likenessText(current, decisions)}
+        />
       </div>
       <MapPane
-        comparison={comparison}
-        decisions={decisions}
+        base={base}
+        drawing={drawing}
+        legend={legendFor(differences, decisions)}
         selected={selected}
+        view={view}
+        spot={null}
         markLabels={markLabels}
         label={mapLabel(differences, selected)}
+        units={units}
         viewKey={viewKey}
         onSelect={select}
         onShowWhole={showWhole}
       />
+      <CopyDialog state={copy} facts={copyFacts(route.length_m, chosen, units)} onRestart={onRestart} />
     </main>
   );
+}
+
+/** Only the colours that are on the map now. */
+function legendFor(differences: Difference[], decisions: Decisions): LegendItem[] {
+  const tones = new Set(differences.map((d) => toneOf(d, decisions)));
+  const items: LegendItem[] = [["route", "Route"], ["ride", "Your ride"]];
+  if (tones.has("review")) items.push(["review", "To review"]);
+  if (tones.has("use")) items.push(["use", "In the copy"], ["removed", "Left out of the copy"]);
+  return items;
 }

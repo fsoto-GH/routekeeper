@@ -5,7 +5,7 @@ export interface Amount {
   unit: string;
 }
 
-const PER_UNIT = { km: 1000, mi: 1609.344 };
+export const PER_UNIT = { km: 1000, mi: 1609.344 };
 const FEET_PER_M = 3.28084;
 const MINUS = "\u2212";
 const STORAGE_KEY = "routekeeper.units";
@@ -30,6 +30,14 @@ export function length(m: number, units: Units): Amount {
 export function lengthText(m: number, units: Units): string {
   const { value, unit } = length(m, units);
   return `${value} ${unit}`;
+}
+
+/** Two lengths side by side, with a second decimal when they would otherwise look the same. */
+export function twoLengths(a: number, b: number, units: Units): [string, string] {
+  const [x, y] = [lengthText(a, units), lengthText(b, units)];
+  if (x !== y || !x.endsWith(units)) return [x, y];
+  const finer = (m: number) => `${(m / PER_UNIT[units]).toFixed(2)} ${units}`;
+  return [finer(a), finer(b)];
 }
 
 /** How much longer (+) or shorter the ride was. */

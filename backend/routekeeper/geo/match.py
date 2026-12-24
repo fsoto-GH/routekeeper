@@ -234,13 +234,44 @@ def _viterbi(route: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> MatchR
     return MatchResult(route, segments, float(loglik))
 
 
+# Finding the direction from samples of the ride.
+SAMPLES, SAMPLE_POINTS = 8, 120
+CLEAR = 60.0  # a sample's log-likelihood difference that leaves no doubt
+
+
+def _direction(fwd: PreparedRoute, rev: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> Optional[bool]:
+    """True if the ride is in the route's direction, False if in reverse, None if that takes the whole ride to tell.
+
+    Matches short pieces spread over the ride both ways.  A piece on a road the
+    route uses in both directions fits both ways, so it says nothing.
+    """
+    if ride.n_points < 3 * SAMPLES * SAMPLE_POINTS:
+        return None  # sampling would save little
+    starts = np.cumsum([0] + [len(s) for s in ride.segments])
+    votes = []
+    for at in np.linspace(0, ride.n_points - SAMPLE_POINTS, SAMPLES).astype(int):
+        k = int(np.searchsorted(starts, at, side="right")) - 1
+        piece = ride.segments[k][at - starts[k] :][:SAMPLE_POINTS]
+        if len(piece) < 2:
+            continue
+        one = CleanRide([piece])
+        diff = _viterbi(fwd, one, opt).loglik - _viterbi(rev, one, opt).loglik
+        if abs(diff) >= CLEAR:
+            votes.append(diff > 0)
+    # Most of the ride has to speak, and with one voice.
+    return votes[0] if len(votes) > SAMPLES / 2 and len(set(votes)) == 1 else None
+
+
 def match_ride(route_lats, route_lons, ride: CleanRide, options: Optional[MatchOptions] = None) -> MatchResult:
-    """Match a ride onto a route in both directions and return the better fit."""
+    """Match a ride onto a route in the direction it was ridden: the one that fits better."""
     if not ride.segments:
         raise ValueError("ride has no usable points")
     opt = options or MatchOptions()
     fwd = prepare_route(route_lats, route_lons, opt)
     rev = prepare_route(route_lats, route_lons, opt, proj=fwd.proj, reverse=True)
+    forward = _direction(fwd, rev, ride, opt)
+    if forward is not None:
+        return _viterbi(fwd if forward else rev, ride, opt)
     a = _viterbi(fwd, ride, opt)
     b = _viterbi(rev, ride, opt)
     return a if a.loglik >= b.loglik else b

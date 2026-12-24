@@ -2,17 +2,21 @@
 
 new track = route up to the leave point + detour path + route from the rejoin point
 
-The detour path should already be snapped to roads (see snap.py); raw GPS is
-accepted too, for tests and as a fallback.
+The first and last points of a path are replaced by the exact places on the route
+where the rider left and rejoined, so the new line has no gap or kink there.
+
+A path can be a GPS line or one that the page already put on the roads of the map.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional, Sequence
 
 import numpy as np
 
-from .core import haversine_m
+from .core import InputError, haversine_m
+
+OVERLAP_M = 50.0  # neighbouring changes can overlap a little, from matching noise
 
 Snapper = Callable[[list[list[float]]], list[list[float]]]
 
@@ -31,6 +35,7 @@ class Splice:
     track: list[dict]                      # RwGPS-style {x, y, d, ...}
     old_to_new: list[Optional[int]]        # None = vertex removed
     changed: list[tuple[int, int]] = field(default_factory=list)  # inserted new-index ranges, inclusive
+    begins: list[int] = field(default_factory=list)  # for each of those, the new index where the change starts
     removed_m: float = 0.0
     added_m: float = 0.0
 
@@ -60,17 +65,24 @@ def splice_track(track_points: Sequence[dict], replacements: Sequence[Replacemen
     reps = sorted(replacements, key=lambda r: r.route_from_m)
     for r in reps:
         if r.crosses_start:
-            raise ValueError("a detour that crosses the start/finish of a loop must be edited by hand")
+            raise InputError("a change that runs through the start of the route has to be made by hand")
         if r.route_to_m < r.route_from_m:  # equal is fine: a leg added at one point
-            raise ValueError("a change must not end before it starts")
-    for a, b in zip(reps, reps[1:]):
+            raise InputError("a change must not end before it starts")
+    for i in range(1, len(reps)):
+        a, b = reps[i - 1], reps[i]
         if b.route_from_m < a.route_to_m:
-            raise ValueError("accepted detours overlap; reject one of them")
+            if a.route_to_m - b.route_from_m > OVERLAP_M or b.route_to_m < a.route_to_m:
+                raise InputError("two of the changes overlap. Use only one of them")
+            reps[i] = replace(b, route_from_m=a.route_to_m)
 
     along = track_along(track_points)
+    lats = np.array([p["y"] for p in track_points], dtype=float)
+    lons = np.array([p["x"] for p in track_points], dtype=float)
+    on_route = lambda m: [float(np.interp(m, along, lats)), float(np.interp(m, along, lons))]
     new: list[dict] = []
     old_to_new: list[Optional[int]] = [None] * len(track_points)
     changed: list[tuple[int, int]] = []
+    begins: list[int] = []
     removed = added = 0.0
 
     k = 0  # next old vertex to copy
@@ -83,12 +95,19 @@ def splice_track(track_points: Sequence[dict], replacements: Sequence[Replacemen
             old_to_new[j] = len(new)
             new.append(dict(track_points[j]))
         path = snap(r.path_latlon) if snap else r.path_latlon
+        path = [on_route(r.route_from_m), *path[1:-1], on_route(r.route_to_m)]
+        if new and haversine_m(new[-1]["y"], new[-1]["x"], *path[0]) < 1.0:
+            path = path[1:]
+            begin = len(new) - 1
+        else:
+            begin = len(new)
         lo = len(new)
         for lat, lon in path:
             new.append({"x": float(lon), "y": float(lat)})
         if len(new) > lo:
             changed.append((lo, len(new) - 1))
-        removed += float(along[ib] - along[max(ia, 0)])
+            begins.append(begin)
+        removed += r.route_to_m - r.route_from_m
         added += _path_len(path)
         k = ib
 
@@ -101,4 +120,4 @@ def splice_track(track_points: Sequence[dict], replacements: Sequence[Replacemen
     d = np.concatenate([[0.0], np.cumsum(haversine_m(lat[:-1], lon[:-1], lat[1:], lon[1:]))])
     for p, dist in zip(new, d):
         p["d"] = round(float(dist), 1)
-    return Splice(new, old_to_new, changed, round(removed, 1), round(added, 1))
+    return Splice(new, old_to_new, changed, begins, round(removed, 1), round(added, 1))

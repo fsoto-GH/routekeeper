@@ -8,7 +8,10 @@ export type Tone = "review" | "use" | "quiet";
 
 /** Detours and skipped sections need a decision; the rest stays out unless chosen. */
 export const isChange = (d: Difference) => d.kind === "detour" || d.kind === "skip";
-export const canDecide = (d: Difference) => d.kind !== "gap";
+/** Not without ride data, and not through the start of a loop: the server cannot copy that. */
+export const canDecide = (d: Difference) => d.kind !== "gap" && !d.crosses_start;
+/** A change that is still to be made, but only by hand on RideWithGPS. */
+export const byHand = (d: Difference) => isChange(d) && d.crosses_start;
 
 /** The decision in effect, including "keep" as the starting point for stops and spurs. */
 export function decisionFor(d: Difference, decisions: Decisions): Decision | undefined {
@@ -27,11 +30,14 @@ export function toggleDecision(decisions: Decisions, n: number, choice: Decision
 export function toneOf(d: Difference, decisions: Decisions): Tone {
   const decision = decisionFor(d, decisions);
   if (decision === "use") return "use";
-  return isChange(d) && !decision ? "review" : "quiet";
+  return needsDecision(d) && !decision ? "review" : "quiet";
 }
 
+/** The changes that have to be decided before a copy can be made. */
+export const needsDecision = (d: Difference) => isChange(d) && canDecide(d);
+
 export function undecided(differences: Difference[], decisions: Decisions): Difference[] {
-  return differences.filter((d) => isChange(d) && !decisionFor(d, decisions));
+  return differences.filter((d) => needsDecision(d) && !decisionFor(d, decisions));
 }
 
 /** The differences to put in the edited copy, in route order. */

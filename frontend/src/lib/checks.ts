@@ -1,0 +1,110 @@
+import type { Changes, CueNote, LatLon } from "../api/types";
+import { distance, type Units } from "./units";
+
+export interface CheckItem {
+  /** The same item gets the same key when the page is opened again. */
+  key: string;
+  text: string;
+  /** What the cue said before. */
+  was?: string;
+  place?: string;
+  /** The way a turn goes, in degrees clockwise from straight on. Missing for anything that is not a turn. */
+  turn?: number;
+  /** What the map calls the road, for a turn without a name. */
+  hint?: string;
+  /** Given when it can be changed on the copy. */
+  cue?: Pick<CueNote, "id" | "text" | "type">;
+  /** The text to start editing with, when it is better than the text it has. */
+  suggestion?: string;
+  at: LatLon;
+}
+
+export interface CheckList {
+  title: string;
+  hint: string;
+  /** Something to look at, so it starts open. */
+  open: boolean;
+  /** Each cue is to be kept, edited or removed. */
+  decide: boolean;
+  items: CheckItem[];
+}
+
+const TURNS: Record<string, number> = {
+  Straight: 0, "Slight Right": 45, Right: 90, "Sharp Right": 135, "Slight Left": -45, Left: -90, "Sharp Left": -135,
+};
+
+export const turnOf = (type: string): number | undefined => TURNS[type];
+
+const PHRASES: Record<string, string> = {
+  Straight: "Continue", "Slight Right": "Slight right", Right: "Turn right", "Sharp Right": "Turn sharp right",
+  "Slight Left": "Slight left", Left: "Turn left", "Sharp Left": "Turn sharp left",
+};
+
+/** The arrows to choose from. A cue with another kind, such as Food, can keep it. */
+export function arrowsFor(type: string): [value: string, label: string][] {
+  const arrows = Object.keys(TURNS).map((t): [string, string] => [t, t[0] + t.slice(1).toLowerCase()]);
+  const all: [string, string][] = [...arrows, ["Generic", "No arrow"]];
+  return all.some(([t]) => t === type) ? all : [[type, type], ...all];
+}
+
+/** What our own cues say until someone adds the name. */
+const NO_NAME = / \(check road names?\)$/;
+const FROM_MAP = "Names that were filled in for you come from the map, so check them.";
+export const needsName = (c: CueNote) => NO_NAME.test(c.text);
+
+function notes(list: string, cues: (CueNote & { was?: string })[], units: Units, canEdit: boolean, hints: Readonly<Record<number, string>> = {}): CheckItem[] {
+  const seen = new Map<string, number>();
+  const keyOf = (c: CueNote) => {
+    const key = `${list}|${c.type}|${c.text}|${Math.round(c.at_m / 100)}`;
+    seen.set(key, (seen.get(key) ?? 0) + 1);
+    return `${key}|${seen.get(key)}`;
+  };
+  return cues.map((c) => ({
+    key: keyOf(c),
+    text: c.text.replace(NO_NAME, ""),
+    was: c.was,
+    place: `${distance(c.at_m, units)} ${units}`,
+    turn: TURNS[c.type],
+    hint: needsName(c) ? hints[c.at_m] : undefined,
+    cue: canEdit ? { id: c.id, text: c.text, type: c.type } : undefined,
+    suggestion: needsName(c) && hints[c.at_m] && PHRASES[c.type] ? `${PHRASES[c.type]} onto ${hints[c.at_m]}` : undefined,
+    at: [c.lat, c.lon],
+  }));
+}
+
+function namesHint(cues: CueNote[]): string {
+  const left = cues.filter(needsName).length;
+  if (!left) return FROM_MAP;
+  if (left === cues.length) return "Add the road names.";
+  return `${left} still need${left === 1 ? "s" : ""} a road name. ${FROM_MAP}`;
+}
+
+/** What the organizer has to look at on the copy. Only the lists that have something in them. */
+export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<number, string>>): CheckList[] {
+  const pick = c.editable ? " Pick a cue to edit or remove it." : "";
+  return [
+    {
+      title: "Missing controls",
+      hint: "They are no longer on the cue sheet. If riders need them, add them on RideWithGPS.",
+      open: true,
+      decide: false,
+      items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),
+    },
+    { title: "New turns", hint: namesHint(c.new_cues) + pick, open: true, decide: false, items: notes("new", c.new_cues, units, c.editable, hints) },
+    {
+      title: "May be wrong now",
+      hint: "These are still in your copy. The route changes here, so check that they still fit.",
+      open: true,
+      decide: c.editable,
+      items: notes("check", c.check_cues, units, c.editable),
+    },
+    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, decide: false, items: notes("edited", c.edited_cues, units, c.editable) },
+    {
+      title: "Removed cues",
+      hint: "They are not on the copy. Distances are on the original route.",
+      open: false,
+      decide: false,
+      items: notes("removed", c.removed_cues, units, false),
+    },
+  ].filter((list) => list.items.length > 0);
+}

@@ -4,6 +4,7 @@ import type { Comparison, RideSource } from "../api/types";
 import { readRouteInput } from "../lib/routeLink";
 import type { Units } from "../lib/units";
 import { preloadMap } from "../map/importMap";
+import { CopyLookup } from "./CopyLookup";
 import { rememberRoute } from "./arrival";
 import { RideCard, type RideTab } from "./RideCard";
 import { RouteCard } from "./RouteCard";
@@ -18,9 +19,10 @@ interface Props {
   onRouteText: (text: string) => void;
   signInFailed: boolean;
   onCompared: (c: Comparison) => void;
+  onOpenCopy: (copyId: string) => void;
 }
 
-export function StartScreen({ units, routeText, onRouteText, signInFailed, onCompared }: Props) {
+export function StartScreen({ units, routeText, onRouteText, signInFailed, onCompared, onOpenCopy }: Props) {
   const input = readRouteInput(routeText);
   const routeId = input.kind === "route" ? input.id : null;
   const preview = useRoutePreview(routeId);
@@ -89,7 +91,7 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
             <button
               ref={compareButton}
               type="submit"
-              className="rk-btn rk-btn--primary"
+              className={`rk-btn rk-btn--primary${busy ? " rk-btn--busy" : ""}`}
               disabled={!ready && !busy}
               aria-disabled={busy || undefined}
               aria-describedby="compare-hint"
@@ -113,6 +115,7 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
             {hint}
           </p>
         </div>
+        <CopyLookup units={units} onOpen={onOpenCopy} />
       </form>
     </main>
   );

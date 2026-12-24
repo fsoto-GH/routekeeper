@@ -4,6 +4,8 @@ const ROUTE_KEY = "routekeeper.route";
 export interface Arrival {
   routeText: string;
   signInFailed: boolean;
+  /** This tab was only opened to sign in; the comparison is in another one. */
+  signInDone: boolean;
 }
 
 export function rememberRoute(text: string): void {
@@ -28,7 +30,8 @@ let taken: Arrival | null = null;
 export function takeArrival(): Arrival {
   if (taken) return taken; // React may ask twice in development
   const url = new URL(window.location.href);
-  taken = { routeText: takeRoute(), signInFailed: url.searchParams.get("signin") === "failed" };
+  const signIn = url.searchParams.get("signin");
+  taken = { routeText: takeRoute(), signInFailed: signIn === "failed", signInDone: signIn === "done" };
   if (url.searchParams.has("signin")) {
     url.searchParams.delete("signin");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);

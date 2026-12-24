@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { comparison, difference } from "../test/fixture";
-import { copyStatus, explainText, mapLabel, placeText, rideSummary, routeFacts, spanText } from "./wording";
+import { copyFacts, copyStatus, explainText, kindText, mapLabel, placeText, rideSummary, routeFacts, spanText } from "./wording";
 
 const now = new Date(2026, 5, 1);
 
@@ -18,25 +18,42 @@ describe("places", () => {
 
   it("follows the units", () => {
     expect(placeText({ name: "Harvard", offset_m: 1765 }, "mi")).toBe("1.1 mi after Harvard");
-    expect(spanText(difference(3), "mi")).toBe("mi 63.0 to 63.2");
-    expect(spanText(difference(1), "km")).toBe("km 66.0");
+    expect(spanText(difference(3), "mi")).toBe("63.0 to 63.2 mi");
+    expect(spanText(difference(1), "km")).toBe("66.0 km");
   });
 });
 
 describe("explanations", () => {
   it("describes a detour and a skipped section", () => {
     expect(explainText(difference(5), "km")).toBe(
-      "The route takes 1.4 km here. You rode 3.0 km and got up to 920 m away from it.",
+      "The route takes 1.4 km here. Your line takes 3.0 km and gets up to 920 m away from it.",
     );
     expect(explainText(difference(5, { kind: "skip", route_m: 670, ride_m: 38 }), "km")).toBe(
-      "The route has 0.7 km here that you did not ride.",
+      'The route has 0.7 km here that you did not ride. "Use my line" leaves it out of the copy and "Keep the route" leaves it in.',
     );
+    expect(explainText(difference(5, { kind: "skip", crosses_start: true }), "km")).not.toContain("Use my line");
+  });
+
+  it("tells a route that doubles back from a skipped section", () => {
+    const skip = difference(5, { kind: "skip", route_m: 670, ride_m: 210 });
+    expect(kindText(skip)).toBe("Skipped part of the route");
+    expect(kindText({ ...skip, repeat: true })).toBe("Route doubles back");
+    expect(explainText({ ...skip, repeat: true }, "km")).toBe(
+      'The route goes back and forth over the same stretch here, 0.5 km more than you rode. This is often a drawing mistake. "Use my line" leaves it out of the copy and "Keep the route" leaves it in.',
+    );
+    expect(explainText({ ...skip, repeat: true, ride_m: 610 }, "km")).toContain("here, 60 m more than you rode");
   });
 
   it("adds what else matters", () => {
     const text = explainText(difference(5, { crosses_start: true, incomplete: true }), "km");
-    expect(text).toContain("through the start and finish");
+    expect(text).toContain("This one runs through the start, so it has to be changed by hand on RideWithGPS.");
     expect(text).toContain("Some ride data is missing here");
+  });
+
+  it("does not offer to use what cannot go in a copy", () => {
+    expect(explainText(difference(1), "km")).toContain("unless you use it");
+    expect(explainText(difference(1, { crosses_start: true }), "km")).not.toContain("unless you use it");
+    expect(explainText(difference(4, { crosses_start: true }), "km")).not.toContain("by hand");
   });
 });
 
@@ -58,8 +75,20 @@ describe("summaries", () => {
     expect(copyStatus(comparison, { 1: "use" }, "km")).toBe("2 of 2 left to decide. The original stays as it is.");
     expect(copyStatus(comparison, { 3: "keep", 5: "keep" }, "km")).toBe("No changes to make, so there is nothing to copy.");
     expect(copyStatus(comparison, { 3: "use", 5: "use" }, "km")).toBe(
-      "The copy will be 168.4 km (now 166.2). Creating the copy is coming next. The original stays as it is.",
+      "The copy will be 168.4 km (now 166.2). The original stays as it is.",
     );
+  });
+
+  it("leaves changes through the start out of the count", () => {
+    const differences = [difference(3), difference(5, { crosses_start: true })];
+    expect(copyStatus({ ...comparison, differences }, {}, "km")).toMatch(/^1 of 1 left/);
+    expect(copyStatus({ ...comparison, differences: [differences[1]] }, {}, "km")).toContain("by hand");
+  });
+
+  it("sums up the copy", () => {
+    const { length_m } = comparison.route;
+    expect(copyFacts(length_m, [difference(3), difference(5)], "km")).toBe("168.4 km (now 166.2), 2 changes");
+    expect(copyFacts(length_m, [difference(3)], "km")).toBe("166.9 km (now 166.2), 1 change");
   });
 
   it("labels the map", () => {

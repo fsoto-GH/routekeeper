@@ -1,10 +1,11 @@
 """Request limits, kept in memory.  They assume one server process."""
 from __future__ import annotations
 
+import asyncio
 import math
 import time
 from collections import OrderedDict, deque
-from typing import Callable
+from typing import Awaitable, Callable, Hashable
 
 
 class RateLimiter:
@@ -29,16 +30,36 @@ class RateLimiter:
         return 0
 
 
+class Once:
+    """Do the work for a key once.  A repeat waits for, or gets, the first outcome."""
+
+    def __init__(self, seconds: float = 900, clock: Callable[[], float] = time.monotonic):
+        self._seconds, self._clock = seconds, clock
+        self._tasks: OrderedDict[Hashable, tuple[float, asyncio.Task]] = OrderedDict()
+
+    def known(self, key: Hashable) -> bool:
+        now = self._clock()
+        for k in [k for k, (at, task) in self._tasks.items() if task.done() and now - at > self._seconds]:
+            del self._tasks[k]
+        return key in self._tasks
+
+    async def run(self, key: Hashable, work: Callable[[], Awaitable]):
+        if not self.known(key):
+            self._tasks[key] = (self._clock(), asyncio.ensure_future(work()))
+        # Shielded: the work finishes even if the one who asked has gone.
+        return await asyncio.shield(self._tasks[key][1])
+
+
 class BodyLimit:
     """Stop reading a request once its body passes the limit for its path."""
 
-    def __init__(self, app, limit: int, small: int = 64_000, large_path: str = "/api/compare"):
-        self.app, self.limit, self.small, self.large_path = app, limit, small, large_path
+    def __init__(self, app, limits: dict[str, int], other: int = 64_000):
+        self.app, self.limits, self.other = app, limits, other
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = self.limit if scope["path"] == self.large_path else self.small
+        limit = self.limits.get(scope["path"], self.other)
         declared = next((v for k, v in scope["headers"] if k == b"content-length"), b"")
         if declared.isdigit() and int(declared) > limit:
             return await self._refuse(send)
@@ -71,7 +92,7 @@ class BodyLimit:
 
     @staticmethod
     async def _refuse(send):
-        body = b'{"detail":"Those files are too large to compare."}'
+        body = b'{"detail":"That is too large to handle."}'
         await send({"type": "http.response.start", "status": 413, "headers": [
             (b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()), (b"connection", b"close")]})
         await send({"type": "http.response.body", "body": body})

@@ -51,7 +51,7 @@ def test_rwgps_trip_gives_the_same_answer_as_a_file():
             + [{"t": 1}]}  # RwGPS trips can hold points without a position
     result = compare(route_json(L_ROUTE), [trip_fixes(trip)])
     _only_detour(result)
-    assert "km 4.0-5.0" in report(result)
+    assert "4.0-5.0 km" in report(result)
 
 
 def test_ids_and_links():

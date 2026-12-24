@@ -2,33 +2,18 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { Comparison } from "./api/types";
-import { comparison } from "./test/fixture";
+import { comparison as fixture } from "./test/fixture";
+import { answers, calls, json, session, startMockApi } from "./test/mockApi";
+
+const comparison: Comparison = { ...fixture, route: { ...fixture.route, id: "12345678" } };
 
 vi.mock("./map/RouteMap", () => ({ default: () => null }));
 
-type Answer = () => Response | Promise<Response>;
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers });
-
-const session = (s: object) => () => json({ can_connect: true, connected: false, name: null, ...s });
-const answers: Record<string, Answer> = {};
-const calls: { path: string; init?: RequestInit }[] = [];
-
 beforeEach(() => {
-  calls.length = 0;
-  Object.assign(answers, {
+  startMockApi({
     "/api/session": session({}),
     "/api/routes/12345678": () => json(comparison.route),
     "/api/compare": () => json(comparison),
-  });
-  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
-    calls.push({ path, init });
-    const answer = answers[path];
-    return new Promise<Response>((resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
-      if (answer) Promise.resolve(answer()).then(resolve);
-      else reject(new TypeError(`no answer for ${path}`));
-    });
   });
 });
 
@@ -57,7 +42,7 @@ describe("starting a comparison", () => {
     expect((body.get("files") as File).name).toBe("ride.fit");
     expect(body.has("trip")).toBe(false);
     await waitFor(() => expect(document.activeElement === heading).toBe(true));
-    expect(button(/^3 1.8 km after Harvard/).getAttribute("aria-pressed")).toBe("true");
+    expect(button(/^3 101.5 to 101.7 km 1.8 km after Harvard/).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("2 of 2 left to decide. The original stays as it is.")).toBeTruthy();
   });
 
@@ -124,6 +109,27 @@ describe("the RideWithGPS connection", () => {
     expect(body.has("files")).toBe(false);
   });
 
+  it("finds rides by name without starting the comparison", async () => {
+    const ride = (id: string) => ({ id, name: `Ride ${id}`, date: "2026-04-11", length_m: 42300 });
+    answers["/api/session"] = session({ connected: true });
+    answers["/api/rides?page=1"] = () => json({ rides: [ride("7"), ride("8")], next_page: 2 });
+    answers["/api/rides?page=1&name=eagles%204"] = () => json({ rides: [ride("9")], next_page: null });
+    answers["/api/rides?page=1&name=zzz"] = () => json({ rides: [], next_page: null });
+    render(<App />);
+    fireEvent.click(await screen.findByText("Ride 7"));
+    const box = screen.getByLabelText("Find a ride by name");
+    fireEvent.change(box, { target: { value: "eagles" } });
+    fireEvent.change(box, { target: { value: "eagles 4 " } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByText("Ride 9");
+    expect(screen.queryByText("Ride 7")).toBeNull();
+    expect(calls.filter((c) => c.path.startsWith("/api/rides"))).toHaveLength(2);
+    fireEvent.change(box, { target: { value: "zzz" } });
+    await screen.findByText('No ride has "zzz" in its name.');
+    fireEvent.change(box, { target: { value: "" } });
+    await screen.findByText("Ride 8");
+  });
+
   it("asks to connect again when the connection has expired", async () => {
     answers["/api/session"] = session({ connected: true });
     answers["/api/rides?page=1"] = () => json({ detail: "Your RideWithGPS connection has expired. Connect it again." }, 401);
@@ -138,23 +144,58 @@ describe("results", () => {
     await openResults();
     fireEvent.click(button("Use my line"));
     expect(screen.getByText("1 of 2 left to decide. The original stays as it is.")).toBeTruthy();
-    fireEvent.click(button(/^5 17.8 km after Woodstock/));
+    fireEvent.click(button(/^5 137.5/));
     fireEvent.click(button("Use my line"));
     expect(screen.getByText(/^The copy will be 168.4 km \(now 166.2\)/)).toBeTruthy();
     fireEvent.click(button("Keep the route"));
     expect(screen.getByText(/^The copy will be 166.9 km/)).toBeTruthy();
     fireEvent.click(button("mi, Miles"));
     expect(screen.getByText(/^The copy will be 103.7 mi/)).toBeTruthy();
-    expect(button("Create an edited copy").disabled).toBe(true);
+  });
+
+  it("leaves a side trip out of the line and its length", async () => {
+    const differences = comparison.differences.map((d) =>
+      d.n === 3 ? { ...d, side_trips: [{ cuts: [[0, 4]] as [number, number][], at_m: 0, length_m: 400 }] } : d,
+    );
+    await openResults({ differences });
+    const box = () => screen.queryByRole<HTMLInputElement>("checkbox", { name: "Leave out the side trip at the start (0.4 km)" });
+    fireEvent.click(box()!);
+    expect(box()!.checked).toBe(true);
+    expect(button(/^3 101.5.*\+0.3 km/)).toBeTruthy();
+    fireEvent.click(button("Use my line"));
+    fireEvent.click(button(/^5 137.5/));
+    expect(box()).toBeNull();
+    fireEvent.click(button("Keep the route"));
+    expect(await screen.findByText(/^The copy will be 166.5 km/)).toBeTruthy();
+    fireEvent.click(button(/^3 101.5/));
+    fireEvent.click(box()!);
+    expect(await screen.findByText(/^The copy will be 166.9 km/)).toBeTruthy();
+    fireEvent.click(button("Keep the route"));
+    expect(box()).toBeNull();
+  });
+
+  it("offers the routes compared before", async () => {
+    await openResults();
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "New comparison" }));
+    const field = screen.getByLabelText<HTMLInputElement>(/link or route number/);
+    expect(screen.queryByText("Recently compared")).toBeNull(); // its route is still filled in
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(button("Lakes Loop 166.2 km"));
+    expect(field.value).toBe("12345678");
+    await screen.findByText("166.2 km, 3 controls", undefined, { timeout: 2000 });
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(button("Clear this list"));
+    expect(screen.queryByText("Recently compared")).toBeNull();
+    expect(localStorage.getItem("routekeeper.routes")).toBeNull();
   });
 
   it("lets a spur be used but gives no choice for a gap", async () => {
     await openResults();
-    fireEvent.click(button(/^1 Out and back/));
+    fireEvent.click(button(/^1 66.0 km Out and back/));
     expect(button("Keep the route").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button("Use my line"));
-    expect(button(/^1 Out and back.*using your line/)).toBeTruthy();
-    fireEvent.click(button(/^4 No ride data/));
+    expect(button(/^1 66.0 km Out and back.*using your line/)).toBeTruthy();
+    fireEvent.click(button(/^4 .* km No ride data/));
     expect(screen.getByText(/so it was not checked/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use my line" })).toBeNull();
   });
@@ -170,4 +211,15 @@ describe("results", () => {
     fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "New comparison" }));
     expect(screen.getByLabelText<HTMLInputElement>(/link or route number/).value).toBe("ridewithgps.com/routes/12345678");
   });
+});
+
+it("only says so in a tab that was opened to sign in", async () => {
+  vi.resetModules();
+  window.history.replaceState(null, "", "/?signin=done");
+  const { default: FreshApp } = await import("./App");
+  render(<FreshApp />);
+  expect(screen.getByText("RideWithGPS is connected.")).toBeTruthy();
+  expect(screen.getByText(/close this tab and go back to your comparison/)).toBeTruthy();
+  expect(window.location.search).toBe("");
+  expect(calls).toHaveLength(0);
 });

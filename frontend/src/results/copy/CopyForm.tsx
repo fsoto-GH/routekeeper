@@ -1,0 +1,77 @@
+import { useRef, useState, type FormEvent } from "react";
+import { MAX_NAME } from "../../lib/copyRequest";
+import type { CopyState } from "./useCopy";
+
+interface Props {
+  state: CopyState;
+  account: string | null;
+  facts: string;
+  onCancel: () => void;
+  onRestart: () => void;
+}
+
+export function CopyForm({ state, account, facts, onCancel, onRestart }: Props) {
+  const { name, setName, busy, problem, submit } = state;
+  const input = useRef<HTMLInputElement>(null);
+  const [nameless, setNameless] = useState(false);
+  const changed = problem?.kind === "changed";
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (changed) return;
+    if (!name.trim()) {
+      setNameless(true);
+      input.current?.focus();
+      return;
+    }
+    void submit();
+  };
+
+  return (
+    <form className="rk-copy" noValidate onSubmit={send}>
+      <label className="rk-field">
+        Name of the copy
+        <input
+          ref={input}
+          type="text"
+          required
+          maxLength={MAX_NAME}
+          autoComplete="off"
+          value={name}
+          readOnly={busy}
+          aria-invalid={nameless}
+          aria-describedby="copy-name-problem"
+          onChange={(e) => {
+            setNameless(false);
+            setName(e.target.value);
+          }}
+        />
+      </label>
+      <p id="copy-name-problem" role="alert" className="rk-note rk-problem">
+        {nameless && "Give the copy a name."}
+      </p>
+      <p>{facts}</p>
+      <p className="rk-dim">
+        It will be a private route on your RideWithGPS account{account && ` (${account})`}. The original stays as it is.
+      </p>
+      {problem && <p role="alert" className="rk-alert">{problem.message}</p>}
+      <div className="rk-copy__buttons">
+        {changed ? (
+          <button type="button" className="rk-btn rk-btn--primary" onClick={onRestart}>New comparison</button>
+        ) : (
+          <button
+            type="submit"
+            className={`rk-btn rk-btn--primary${busy ? " rk-btn--busy" : ""}`}
+            aria-disabled={busy || undefined}
+          >
+            {busy ? "Creating the copy..." : "Create the copy"}
+          </button>
+        )}
+        {!busy && <button type="button" className="rk-btn rk-btn--tall" onClick={onCancel}>Cancel</button>}
+      </div>
+      <p role="status" className="rk-note">
+        {busy && "This can take up to a minute and cannot be stopped. Keep this page open."}
+      </p>
+    </form>
+  );
+}

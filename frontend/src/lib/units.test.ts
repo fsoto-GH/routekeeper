@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { change, defaultUnits, lengthText, loadUnits, saveUnits, separationText } from "./units";
+import { change, defaultUnits, lengthText, twoLengths, loadUnits, saveUnits, separationText } from "./units";
 
 describe("lengths", () => {
   it("uses one decimal, and metres or feet for short ones", () => {
@@ -38,4 +38,10 @@ describe("chosen units", () => {
     saveUnits("km");
     expect(loadUnits()).toBe("km");
   });
+});
+
+it("tells two nearly equal lengths apart", () => {
+  expect(twoLengths(950, 1025, "mi")).toEqual(["0.59 mi", "0.64 mi"]);
+  expect(twoLengths(1900, 2100, "km")).toEqual(["1.9 km", "2.1 km"]);
+  expect(twoLengths(51, 52, "km")).toEqual(["50 m", "50 m"]);
 });

@@ -13,7 +13,7 @@ interface Props {
 
 /** The RideWithGPS tab: connect, or pick one of your rides. */
 export function RidePicker({ account: state, signInFailed, onConnect, rideId, onRide, units }: Props) {
-  const { account, list, notice, check, loadRides, disconnect } = state;
+  const { account, list, query, notice, check, loadRides, search, disconnect } = state;
 
   if (account.status === "checking") return <p className="rk-note" role="status">Checking your connection...</p>;
 
@@ -43,6 +43,29 @@ export function RidePicker({ account: state, signInFailed, onConnect, rideId, on
   return (
     <>
       {notice && <p className="rk-alert" role="alert">{notice}</p>}
+      {!account.can_connect && (
+        <p className="rk-dim">These rides come from the personal token this computer&apos;s server was started with.</p>
+      )}
+      {(list.rides.length > 0 || query || list.name) && (
+        <label className="rk-field">
+          Find a ride by name
+          <input
+            type="search"
+            autoComplete="off"
+            maxLength={100}
+            value={query}
+            onChange={(e) => {
+              onRide(null); // the chosen ride may no longer be on the list
+              search(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault(); // it would start the comparison
+              search(query, true);
+            }}
+          />
+        </label>
+      )}
       <RideList list={list} rideId={rideId} onRide={onRide} onMore={loadRides} units={units} />
       {account.can_connect && (
         <button
@@ -64,12 +87,12 @@ interface ListProps {
   list: RideListState;
   rideId: string | null;
   onRide: (id: string) => void;
-  onMore: (page: number) => void;
+  onMore: (page: number, name: string) => void;
   units: Units;
 }
 
 function RideList({ list, rideId, onRide, onMore, units }: ListProps) {
-  const { rides, nextPage, loading, message } = list;
+  const { rides, nextPage, loading, message, name } = list;
   return (
     <>
       {rides.length > 0 && (
@@ -90,10 +113,12 @@ function RideList({ list, rideId, onRide, onMore, units }: ListProps) {
       <div role="status" className="rk-note">
         {loading && <p>Loading your rides...</p>}
         {message && <p className="rk-problem">{message}</p>}
-        {!loading && !message && !rides.length && nextPage === null && <p>There are no rides in your account yet.</p>}
+        {!loading && !message && !rides.length && nextPage === null && (
+          <p>{name ? `No ride has "${name}" in its name.` : "There are no rides in your account yet."}</p>
+        )}
       </div>
       {!loading && nextPage !== null && (rides.length > 0 || message) && (
-        <button type="button" className="rk-btn" onClick={() => onMore(nextPage)}>
+        <button type="button" className="rk-btn" onClick={() => onMore(nextPage, name)}>
           {message ? "Try again" : "Show more"}
         </button>
       )}

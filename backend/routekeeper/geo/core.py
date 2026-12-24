@@ -98,6 +98,33 @@ def resample(xy: np.ndarray, spacing: float) -> tuple[np.ndarray, np.ndarray]:
     return np.column_stack([x, y]), targets
 
 
+WOBBLE_M = 5.0  # GPS wobble up to this size is taken out of a ridden line
+
+
+def simplify(xy: np.ndarray, tolerance: float) -> np.ndarray:
+    """Indices of the points that keep a line within `tolerance` (Douglas-Peucker).
+
+    Takes the wobble out of a GPS line and keeps its corners.
+    """
+    keep = np.zeros(len(xy), dtype=bool)
+    if len(xy):
+        keep[[0, -1]] = True
+    todo = [(0, len(xy) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        p, d = xy[a + 1 : b] - xy[a], xy[b] - xy[a]
+        size = float(d @ d)
+        t = np.clip(p @ d / size, 0.0, 1.0) if size > 0 else np.zeros(len(p))
+        away = np.hypot(*(p - t[:, None] * d).T)
+        k = int(away.argmax())
+        if away[k] > tolerance:
+            keep[a + 1 + k] = True
+            todo += [(a, a + 1 + k), (a + 1 + k, b)]
+    return np.flatnonzero(keep)
+
+
 def point_at(xy: np.ndarray, along: np.ndarray, dist: float) -> np.ndarray:
     """Interpolated point at a distance along a polyline."""
     return np.array([np.interp(dist, along, xy[:, 0]), np.interp(dist, along, xy[:, 1])])

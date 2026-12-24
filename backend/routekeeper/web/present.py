@@ -6,14 +6,17 @@ from datetime import date, datetime
 from typing import Optional
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ..geo.clean import CleanRide
-from ..geo.core import InputError, haversine_m
+from ..geo.core import InputError, LocalProjection, haversine_m, resample
 from ..geo.deviations import Analysis, Deviation
+from ..geo.sidetrips import side_trips
 from ..geo.splice import track_along
 
 SKIP_RIDE_M = 200.0     # a skipped section has less riding than this
 LOOP_CLOSE_M = 500.0
+SAME_ROAD_M = 30.0      # riding this close to the route is riding on it
 SAME_CONTROL_M = 500.0  # a POI and a cue this close are the same control
 
 _CONTROL = re.compile(r"\bcontr[oô]le?s?\b", re.IGNORECASE)
@@ -33,6 +36,11 @@ def short_name(label: str) -> str:
     return text if len(text) <= 32 else text[:31].rstrip() + "…"
 
 
+def is_control(poi: dict) -> bool:
+    kind = " ".join(str(poi.get(k) or "") for k in ("poi_type_name", "type_name", "type"))
+    return bool(_CONTROL.search(kind) or _NUMBERED.match(str(poi.get("name") or "").strip()))
+
+
 def _candidates(route: dict):
     """(lat, lon, label, distance along or None) for every control, best source first."""
     for cue in route.get("course_points") or []:
@@ -41,9 +49,8 @@ def _candidates(route: dict):
         if cue.get("y") is not None and (str(cue.get("t") or "").lower() == "control" or _NUMBERED.match(label)):
             yield float(cue["y"]), float(cue["x"]), label or "Control", cue.get("i")
     for poi in route.get("points_of_interest") or []:
-        kind = " ".join(str(poi.get(k) or "") for k in ("poi_type_name", "type_name", "type"))
         label = str(poi.get("name") or "").strip()
-        if poi.get("lat") is not None and (_CONTROL.search(kind) or _NUMBERED.match(label)):
+        if poi.get("lat") is not None and is_control(poi):
             yield float(poi["lat"]), float(poi["lng"]), label or "Control", None
 
 
@@ -64,11 +71,12 @@ def controls(route: dict, along: np.ndarray) -> list[dict]:
     return sorted(out, key=lambda c: c["at_m"])
 
 
-def route_summary(route: dict, route_id: Optional[str]) -> dict:
+def route_summary(route: dict, route_id: Optional[str], along: Optional[np.ndarray] = None) -> dict:
+    """`along` replaces our own distances along the track."""
     track = route.get("track_points") or []
     if len(track) < 2:
         raise InputError("That route has no track.")
-    along = track_along(track)
+    along = track_along(track) if along is None else along
     first, last = track[0], track[-1]
     return {
         "id": route_id, "name": str(route.get("name") or "Untitled route"),
@@ -95,7 +103,24 @@ def _near(at: float, length: float, ctrls: list[dict]) -> dict:
     return {"name": name, "offset_m": round(at - where, 1)}
 
 
-def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[dict]) -> dict:
+def _ridden(line: list[tuple[float, float]], ride: CleanRide) -> bool:
+    """Did the ride go along this whole line at some point?"""
+    lat, lon = (np.array(v, dtype=float) for v in zip(*line))
+    proj = LocalProjection.around(lat, lon)
+    points, _ = resample(proj.to_xy(lat, lon), 10.0)
+    ridden = np.vstack([proj.to_xy(s[:, 0], s[:, 1]) for s in ride.segments])
+    return bool(cKDTree(ridden).query(points)[0].max() <= SAME_ROAD_M)
+
+
+def _side_trips(d: Deviation) -> list[dict]:
+    if d.kind != "detour" or len(d.rider_latlon) < 4:
+        return []
+    lat, lon = np.array(d.rider_latlon, dtype=float).T
+    return [{"cuts": [list(c) for c in t.cuts], "at_m": round(t.at_m, 1), "length_m": round(t.length_m, 1)}
+            for t in side_trips(LocalProjection.around(lat, lon).to_xy(lat, lon))]
+
+
+def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[dict], ride: CleanRide) -> dict:
     length = float(along[-1])
     kind = "skip" if d.kind == "detour" and d.rider_len_m < SKIP_RIDE_M else d.kind
     if d.crosses_start:
@@ -103,10 +128,11 @@ def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[
     else:
         line = _section(track, along, d.route_from_m, d.route_to_m)
     return {
-        "n": d.number, "kind": kind, "from_m": d.route_from_m, "to_m": d.route_to_m,
+        "n": d.number, "kind": kind, "repeat": kind == "skip" and _ridden(line, ride), "from_m": d.route_from_m, "to_m": d.route_to_m,
         "route_m": d.route_len_m, "ride_m": d.rider_len_m, "max_sep_m": d.max_sep_m,
         "crosses_start": d.crosses_start, "incomplete": d.incomplete,
         "route_line": _latlon(line), "ride_line": _latlon(d.rider_latlon),
+        "side_trips": _side_trips(d),
         "near": _near(d.route_from_m, length, ctrls),
     }
 
@@ -123,5 +149,5 @@ def comparison(route: dict, route_id: Optional[str], ride: CleanRide, result: An
             "length_m": round(float(sum(steps)), 1), "lines": [_latlon(s) for s in ride.segments],
         },
         "direction": result.direction, "start_m": result.start_offset_m, "coverage_pct": result.coverage_pct,
-        "differences": [_difference(d, route["track_points"], along, summary["controls"]) for d in result.deviations],
+        "differences": [_difference(d, route["track_points"], along, summary["controls"], ride) for d in result.deviations],
     }

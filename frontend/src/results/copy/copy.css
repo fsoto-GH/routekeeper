@@ -1,0 +1,8 @@
+.rk-copy { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+/* Kept in the page while empty, so that screen readers notice the text that comes. */
+.rk-copy [role='status']:empty { display: block; margin-top: -14px; }
+.rk-copy__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-copy__buttons .rk-btn--primary { flex: 1 1 auto; }
+
+/* ── Under the list, both buttons fit on one line ── */
+.rk-side__action .rk-copy__buttons .rk-btn { flex: 1 1 auto; padding: 0 8px; }

@@ -23,6 +23,7 @@ from typing import Optional, Sequence
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .core import WOBBLE_M, simplify
 from .match import ON, OFF, MatchResult, PreparedRoute
 
 
@@ -204,7 +205,9 @@ def analyse(match: MatchResult, controles: Optional[Sequence[Sequence[float]]] =
             else:
                 k = "detour"
             _mark(skipped if advance >= opt.spur_m else covered, leave, rejoin, route)
-            add(k, int(s), int(e), rider_len, advance)
+            # Report the length a copy of the route would get (see web/copy.py).
+            steady = path[simplify(path, WOBBLE_M)]
+            add(k, int(s), int(e), float(np.hypot(*np.diff(steady, axis=0).T).sum()), advance)
 
     # Gaps: route states neither covered nor skipped by a detour.
     missing = ~(covered | skipped)

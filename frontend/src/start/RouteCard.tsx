@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { forgetRecentRoutes, recentRoutes } from "../lib/recentRoutes";
 import type { RouteInput } from "../lib/routeLink";
-import type { Units } from "../lib/units";
+import { lengthText, type Units } from "../lib/units";
 import { routeFacts } from "../lib/wording";
 import { RouteSketch } from "./RouteSketch";
 import type { useRoutePreview } from "./useRoutePreview";
@@ -15,6 +16,9 @@ interface Props {
 
 export function RouteCard({ text, onText, input, preview, units }: Props) {
   const [typing, setTyping] = useState(false);
+  const [recent, setRecent] = useState(recentRoutes);
+  const field = useRef<HTMLInputElement>(null);
+  const others = recent.some((r) => input.kind !== "route" || r.id !== input.id);
   const problem =
     input.kind === "ride"
       ? "That is a link to a ride. Paste the link of the route here."
@@ -28,6 +32,7 @@ export function RouteCard({ text, onText, input, preview, units }: Props) {
       <label className="rk-field">
         RideWithGPS link or route number
         <input
+          ref={field}
           type="text"
           inputMode="url"
           autoComplete="off"
@@ -63,6 +68,51 @@ export function RouteCard({ text, onText, input, preview, units }: Props) {
         <button type="button" className="rk-link" onClick={preview.retry}>
           Look it up again
         </button>
+      )}
+      {preview.status === "ready" && others && (
+        <button
+          type="button"
+          className="rk-link"
+          onClick={() => {
+            onText("");
+            field.current?.focus();
+          }}
+        >
+          Choose another route
+        </button>
+      )}
+      {preview.status !== "ready" && preview.status !== "loading" && recent.length > 0 && (
+        <section className="rk-recent" aria-labelledby="recent-title">
+          <h3 id="recent-title">Recently compared</h3>
+          <ul className="rk-rides">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  className="rk-ride"
+                  onClick={() => {
+                    onText(r.id);
+                    field.current?.focus(); // this list goes away
+                  }}
+                >
+                  <strong>{r.name}</strong>
+                  <span className="rk-figure">{lengthText(r.length_m, units)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="rk-link"
+            onClick={() => {
+              forgetRecentRoutes();
+              setRecent([]);
+              field.current?.focus();
+            }}
+          >
+            Clear this list
+          </button>
+        </section>
       )}
     </section>
   );

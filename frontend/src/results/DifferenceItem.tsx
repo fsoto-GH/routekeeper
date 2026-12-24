@@ -2,15 +2,23 @@ import { useEffect, useRef } from "react";
 import type { Difference } from "../api/types";
 import { canDecide, decisionFor, isChange, toneOf, type Decision, type Decisions } from "../lib/decisions";
 import { change, length, type Units } from "../lib/units";
-import { explainText, KIND_TEXT, lowerFirst, placeText, spanText } from "../lib/wording";
+import { detailText, explainText, roadsText, spanText } from "../lib/wording";
+import type { RoadAnswer } from "../roads/useRoads";
 
 interface Props {
+  /** With the side trips that are left out already gone. */
   difference: Difference;
+  sideTrips: { text: string; leftOut: boolean }[];
+  /** What the road map said about the line, once it is known. */
+  roads: RoadAnswer | undefined;
+  followsRoads: boolean;
   decisions: Decisions;
   selected: boolean;
   units: Units;
   onSelect: (n: number) => void;
   onDecide: (n: number, choice: Decision) => void;
+  onSideTrip: (n: number, trip: number) => void;
+  onRoads: (n: number) => void;
 }
 
 const CHOICES: [Decision, string][] = [
@@ -19,7 +27,7 @@ const CHOICES: [Decision, string][] = [
 ];
 
 /** One row of the list. The selected row opens to explain itself and ask for a decision. */
-export function DifferenceItem({ difference: d, decisions, selected, units, onSelect, onDecide }: Props) {
+export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, decisions, selected, units, onSelect, onDecide, onSideTrip, onRoads }: Props) {
   const item = useRef<HTMLLIElement>(null);
   const decision = decisionFor(d, decisions);
 
@@ -38,11 +46,13 @@ export function DifferenceItem({ difference: d, decisions, selected, units, onSe
         onClick={() => onSelect(d.n)}
       >
         <span className="rk-item__number" data-tone={toneOf(d, decisions)}>{d.n}</span>
-        {isChange(d) ? (
-          <ChangeText d={d} units={units} decided={selected ? undefined : decision} />
-        ) : (
-          <OtherText d={d} units={units} used={decision === "use"} />
-        )}
+        <RowText
+          d={d}
+          units={units}
+          used={decision === "use" && !(selected && isChange(d))}
+          kept={decision === "keep" && !selected && isChange(d)}
+        />
+        <Figure d={d} units={units} used={decision === "use"} />
       </button>
       {selected && (
         <div className="rk-item__body">
@@ -63,45 +73,55 @@ export function DifferenceItem({ difference: d, decisions, selected, units, onSe
               ))}
             </div>
           )}
+          {canDecide(d) && decision !== "keep" && sideTrips.map(({ text, leftOut }, i) => (
+            <label key={i} className="rk-check">
+              <input type="checkbox" checked={leftOut} onChange={() => onSideTrip(d.n, i)} />
+              {text}
+            </label>
+          ))}
+          {canDecide(d) && decision !== "keep" && typeof roads === "object" && (
+            <label className="rk-check">
+              <input type="checkbox" checked={followsRoads} onChange={() => onRoads(d.n)} />
+              Follow the roads on the map
+            </label>
+          )}
+          {canDecide(d) && decision !== "keep" && <RoadsNote text={roadsText(d, roads, followsRoads, units)} />}
         </div>
       )}
     </li>
   );
 }
 
-function ChangeText({ d, units, decided }: { d: Difference; units: Units; decided?: Decision }) {
-  const { value, unit } = change(d.ride_m - d.route_m, units);
+const RoadsNote = ({ text }: { text: string | null }) => text && <p>{text}</p>;
+
+function RowText({ d, units, used, kept }: { d: Difference; units: Units; used: boolean; kept: boolean }) {
   return (
-    <>
-      <span className="rk-item__text">
-        <strong>{placeText(d.near, units)}</strong>
-        <span>
-          {spanText(d, units)}
-          {decided === "use" && ", using your line"}
-          {decided === "keep" && ", keeping the route"}
-        </span>
+    <span className="rk-item__text">
+      <strong>{spanText(d, units)}</strong>
+      <span>
+        {detailText(d, units)}
+        {used && ", using your line"}
+        {kept && ", keeping the route"}
       </span>
+    </span>
+  );
+}
+
+function Figure({ d, units, used }: { d: Difference; units: Units; used: boolean }) {
+  if (isChange(d)) {
+    const { value, unit } = change(d.ride_m - d.route_m, units);
+    return (
       <span className="rk-figure rk-figure--large">
         {value}
         <small> {unit}</small>
       </span>
-    </>
-  );
-}
-
-function OtherText({ d, units, used }: { d: Difference; units: Units; used: boolean }) {
+    );
+  }
   const { value, unit } = length(d.kind === "gap" ? d.route_m : d.ride_m, units);
   return (
-    <>
-      <span>
-        {KIND_TEXT[d.kind]}
-        <span className="rk-dim">, {lowerFirst(placeText(d.near, units))}</span>
-      </span>
-      <span className="rk-figure" data-used={used || undefined}>
-        {used && "+"}
-        {value} {unit}
-        {used && <span className="rk-hidden">, using your line</span>}
-      </span>
-    </>
+    <span className="rk-figure" data-used={used || undefined}>
+      {used && "+"}
+      {value} {unit}
+    </span>
   );
 }

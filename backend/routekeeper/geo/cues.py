@@ -13,7 +13,7 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-from .core import LocalProjection, bearing_deg, cumulative, resample
+from .core import LocalProjection, bearing_deg, cumulative, point_at, resample
 from .splice import Splice
 
 # Cue types written for drafts.  RwGPS stored Left, Slight Left and Sharp Right
@@ -72,7 +72,51 @@ def _label(delta: float) -> tuple[str, str]:
     return side, strength
 
 
-def draft_cues(splice: Splice, margin_m: float = 60.0) -> list[dict]:
+def _bursts(turns: list[tuple[float, float]], near_m: float = 60.0) -> list[list[tuple[float, float]]]:
+    """Three or more turns in quick succession are usually a car park or a path
+    junction, where one cue is more use than a string of guesses."""
+    runs: list[list[tuple[float, float]]] = []
+    for turn in turns:
+        if runs and turn[0] - runs[-1][-1][0] <= near_m:
+            runs[-1].append(turn)
+        else:
+            runs.append([turn])
+    return [g for run in runs for g in ([run] if len(run) >= 3 else [[t] for t in run])]
+
+
+# (from, to, name): the roads along a change, in metres from its start.  They can begin
+# before it and go on after it, where it joins the route.
+Names = Sequence[tuple[float, float, str]]
+
+_PHRASES = {"Left": "Turn left", "Right": "Turn right", "Slight Left": "Slight left", "Slight Right": "Slight right",
+            "Sharp Left": "Turn sharp left", "Sharp Right": "Turn sharp right"}
+
+
+def road_at(names: Names, a: float, b: float) -> Optional[str]:
+    """The road that takes up at least half of a stretch."""
+    lengths: dict[str, float] = {}
+    for start, end, name in names:
+        if min(b, end) > max(a, start):
+            lengths[name] = lengths.get(name, 0.0) + min(b, end) - max(a, start)
+    best = max(lengths, key=lengths.__getitem__, default=None)
+    return best if best is not None and lengths[best] >= (b - a) / 2 else None
+
+
+def _turn_text(kind: str, at: float, names: Names) -> str:
+    road = road_at(names, at + 10, at + 90)
+    if road is None:
+        return f"{kind} (check road name)"
+    return f"{_PHRASES[kind]} {'to stay on' if road == road_at(names, at - 90, at - 10) else 'onto'} {road}"
+
+
+def _burst_text(turns: Sequence[float], names: Names) -> str:
+    """Turns close together: name the road they lead to, which is what a rider looks for."""
+    road = road_at(names, turns[-1] + 10, turns[-1] + 90)
+    return f"{len(turns)} turns close together" + (f" to {road}" if road else " (check road names)")
+
+
+def draft_cues(splice: Splice, margin_m: float = 60.0, names: Sequence[Names] = ()) -> list[dict]:
+    """`names` are the roads along each change, in the order of `splice.changed`."""
     track = splice.track
     if not splice.changed:
         return []
@@ -82,26 +126,30 @@ def draft_cues(splice: Splice, margin_m: float = 60.0) -> list[dict]:
     xy = proj.to_xy(lat, lon)
     along = cumulative(xy)
     drafts = []
-    for lo, hi in splice.changed:
+    for n, (lo, hi) in enumerate(splice.changed):
+        roads = names[n] if n < len(names) else ()
         a0 = max(0.0, along[lo] - margin_m)
         a1 = min(along[-1], along[hi] + margin_m)
-        sel = np.flatnonzero((along >= a0) & (along <= a1))
-        if len(sel) < 2:
-            continue
-        for a, delta in _turns(xy[sel]):
-            target = a0 + a
-            i = int(sel[np.argmin(np.abs(along[sel] - target))])
-            side, strength = _label(delta)
-            t = TURN_TYPES[(side, strength)]
+        # Cut at exact distances: the points of a route can be further apart than the margin.
+        inside = xy[(along > a0) & (along < a1)]
+        part = np.vstack([point_at(xy, along, a0), inside, point_at(xy, along, a1)])
+        for group in _bursts(_turns(part)):
+            i = int(np.argmin(np.abs(along - (a0 + group[0][0]))))
+            places = [a0 + at - along[splice.begins[n]] for at, _ in group]
+            if len(group) > 1:
+                t, text = "Generic", _burst_text(places, roads)
+            else:
+                t = TURN_TYPES[_label(group[0][1])]
+                text = _turn_text(t, places[0], roads)
             drafts.append({
                 "i": i, "x": track[i]["x"], "y": track[i]["y"], "d": track[i]["d"],
-                "t": t, "n": f"{t} (detour - check road name)", "draft": True,
+                "t": t, "n": text, "draft": True,
             })
     return drafts
 
 
 def remap_cues(course_points: Sequence[dict], old_track: Sequence[dict], splice: Splice,
-               with_drafts: bool = True) -> CueRemap:
+               with_drafts: bool = True, names: Sequence[Names] = ()) -> CueRemap:
     kept, dropped = [], []
     for cue in course_points:
         i: Optional[int] = cue.get("i")
@@ -115,7 +163,9 @@ def remap_cues(course_points: Sequence[dict], old_track: Sequence[dict], splice:
         p = splice.track[j]
         c.update(i=j, x=p["x"], y=p["y"], d=p["d"])
         kept.append(c)
-    drafts = draft_cues(splice) if with_drafts else []
+    drafts = draft_cues(splice, names=names) if with_drafts else []
+    # A turn that already has a cue does not need another.
+    drafts = [d for d in drafts if not any(k.get("t") == d["t"] and abs(k["d"] - d["d"]) < 60 for k in kept)]
     cues = sorted(kept + drafts, key=lambda c: c["i"])
     return CueRemap(cues, dropped, drafts)
 

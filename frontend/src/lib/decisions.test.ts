@@ -14,6 +14,14 @@ describe("decisions", () => {
     expect(undecided(differences, {}).map((d) => d.n)).toEqual([3, 5]);
   });
 
+  it("cannot decide on a change through the start, and does not wait for it", () => {
+    const through = difference(5, { crosses_start: true });
+    expect(decisionFor(through, { 5: "use" })).toBeUndefined();
+    expect(toneOf(through, {})).toBe("quiet");
+    expect(undecided([difference(3), through], {}).map((d) => d.n)).toEqual([3]);
+    expect(chosenDifferences([through], { 5: "use" })).toEqual([]);
+  });
+
   it("takes a choice back when it is made twice", () => {
     const once = toggleDecision({}, 3, "use");
     expect(once).toEqual({ 3: "use" });

@@ -2,7 +2,7 @@
 
 routekeeper compares a RideWithGPS route with a ride and shows where the rider left the route. It is meant for RUSA organizers updating a brevet route after a pre-ride.
 
-It never changes the original route. RUSA approves brevet routes, so organizers edit a copy; making that copy is the next step after comparing.
+It never changes the original route. RUSA approves brevet routes, so organizers edit a copy. After comparing, routekeeper can make that copy as a new private route on your own RideWithGPS account.
 
 ## Run it
 
@@ -15,7 +15,9 @@ python -m venv .venv
 
 and from `frontend/`: `npm install`.
 
-Then start both, each in its own terminal:
+To use it, build the page once with `npm run build` in `frontend/`, start the backend below and open http://localhost:8000. Build again after changing the page.
+
+To work on the page itself, run both, each in its own terminal:
 
 ```powershell
 # backend/
@@ -33,14 +35,30 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 
 ## Access and limits
 
-- There are no routekeeper accounts, and nothing about a visitor, route or ride is stored.
+- There are no routekeeper accounts, and the server stores nothing about a visitor, route or ride. The browser remembers the units, the last five routes compared and the last five copies looked at (number, name and length), and what was ticked off for the last ten copies.
 - Anyone can compare a public route with an uploaded file. Private routes and RideWithGPS rides need the visitor to connect RideWithGPS.
 - The RideWithGPS token stays in the visitor's browser, in an encrypted cookie that page scripts cannot read. Disconnecting also revokes it.
 - Each address gets 10 comparisons per 10 minutes and 60 other requests per minute. The server runs 2 comparisons at a time, with up to 4 waiting.
 - Each comparison runs in its own process. It is stopped after 2 minutes, or when the visitor leaves.
+- Each address can make 10 copies per hour.
 - Uploads are limited to 5 files, 15 MB each and 30 MB together.
 - The limits are kept in memory, so run one server process.
 - Without sign-in, public routes are read from `ridewithgps.com/routes/<id>.json`, the address the website itself uses. It is not part of their documented API.
+
+## The edited copy
+
+- The original is only read. The copy is a new route with your chosen sections, the original's stops, and the cues that still apply.
+- RideWithGPS does not let an upload start out private. The copy has your account's default visibility for a few seconds, until routekeeper makes it private. If that fails, the page says so.
+- Your line is put on the roads of the background map where one road clearly fits (within 18 m and in the same direction). It stays on the GPS line where the map has no road, and where two roads fit, such as a road and the bike path beside it; the page says so. "Follow the roads on the map" turns this off for a difference, and the GPS line then only has wobble up to 5 m straightened.
+- New turns get road names from the same map data (OpenStreetMap, through OpenFreeMap). They can be missing or spelled differently from the signs, so check them. Turns without a clear name say "(check road name)".
+- The roads are looked up by the browser (`frontend/src/roads/`), from the same tiles the map is drawn with. When that fails or takes over 20 seconds, the GPS line is used.
+- A stop on the way (up to 1.5 km, coming back to where it began) can be left out of a change. The page offers this where it finds one.
+- New turns get a cue without a road name. Three or more turns close together get one cue.
+- After the copy is made, a page shows what changed and what to check, and each row goes to its place on the map. It has its own address (`/?changes=<copy>`) and works again later: nothing is stored, it compares the two routes as they are then. The copy's description says which route it came from. Without that, the page asks for it.
+- On that page, cues can be kept, edited or removed. "Keep" is a note to yourself, in this browser only. Edits and removals also wait in this browser until you press "Save to the copy", which sends them to RideWithGPS. That only works on a copy made with routekeeper, never on the original, and nothing is saved if one of those cues was changed on RideWithGPS in the meantime.
+- That page uses the distances RideWithGPS shows. They are about 0.1% longer than the ones in a comparison.
+- Trying again after a lost connection gives you the copy that was already made, for 15 minutes.
+- A change that runs through the start of a loop has to be made by hand.
 
 The requests and answers are described in [API.md](API.md).
 
@@ -64,15 +82,16 @@ From `backend/`:
 | Geometry pipeline | `backend/routekeeper/geo/` | Done and tested, and tried on a real 400 km ride |
 | Compare command | `backend/routekeeper/compare.py` | Done |
 | Web backend | `backend/routekeeper/web/` | Done; RideWithGPS sign-in is tested only against a stand-in |
-| Frontend | `frontend/` | Done: compare and review |
-| Edited copy on RwGPS | | Next |
+| Frontend | `frontend/` | Done |
+| Changes in a copy | `backend/routekeeper/web/changes.py`, `frontend/src/changes/` | Done; tested only against a stand-in |
+| Edited copy on RwGPS | `backend/routekeeper/web/copy.py` | Done; one real copy made on RideWithGPS with a personal token |
 | Deployment | `Dockerfile`, `render.yaml` | Written, not deployed |
 | Phase 0 API spike | `spikes/` | Done ([results](spikes/README.md)) |
 
 ## Geometry pipeline
 
-- `clean.py` parses GPX and FIT files. It merges several files for one ride, splits the track at time gaps, jumps and FIT timer stops, drops GPS spikes, collapses stops and downsamples to about 25 m.
-- `match.py` matches the ride onto the route with a hidden Markov model. The ride may start anywhere on the route. Loop routes wrap around, and the match runs in both directions so a reversed ride is detected. Forward progress keeps out-and-backs on the right pass.
+- `clean.py` parses GPX and FIT files. `fit.py` reads just the position, time, altitude and pauses from a FIT file; files with an unusual layout go to the `fitdecode` library, which is about 20 times slower. It merges several files for one ride, splits the track at time gaps, jumps and FIT timer stops, drops GPS spikes, collapses stops and downsamples to about 25 m.
+- `match.py` matches the ride onto the route with a hidden Markov model. The ride may start anywhere on the route. Loop routes wrap around, and a reversed ride is detected. On a long ride, short samples usually show the direction; when they do not agree, the whole ride is matched both ways. Forward progress keeps out-and-backs on the right pass.
 - `deviations.py` sorts what it finds into:
   - **detour**: part of the route was not ridden and the rider went another way, or skipped it
   - **spur**: an excursion that comes back to the same point, such as a store, or a leg added on purpose
@@ -82,7 +101,9 @@ From `backend/`:
   The kind is only a guess at what was meant. Everything except a gap can be used in the edited copy.
 
   All distances are given along the route in its original direction.
+- `sidetrips.py` finds stops on the way within a detour, where the rider came back to the spot they left.
 - `splice.py` inserts accepted detours and added legs into the RwGPS track and maps old track indices to new ones.
+- `trackdiff.py` finds where a route and its copy differ, by lining up their track points.
 - `cues.py` carries the cue sheet over to the new track:
   - cues on kept points stay where they are and keep `_e`
   - cues inside a replaced section are dropped and listed
@@ -108,7 +129,7 @@ The geometry tests use synthetic rides with 4 m of GPS noise:
 - the device turned off mid-ride
 - a ride in two files
 
-A 494 km route matches in about 3 s, both directions included.
+A real 400 km ride (a 1.7 MB FIT file with 50,000 points) takes about 3 s from file to differences.
 
 ## Design
 

@@ -1,0 +1,208 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Comparison, Copy, CopyRequest } from "../../api/types";
+import { comparison, difference } from "../../test/fixture";
+import { answers, calls, json, session, startMockApi } from "../../test/mockApi";
+import { ResultsScreen } from "../ResultsScreen";
+
+vi.mock("../../map/RouteMap", () => ({ default: () => null }));
+
+const made: Copy = {
+  id: "99", url: "https://ridewithgps.com/routes/99", name: "Lakes Loop (edited)", length_m: 168400,
+  private: true, cues_ok: true,
+};
+const onRestart = vi.fn();
+const onShowCopy = vi.fn();
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
+const sent = () => calls.filter((c) => c.path === "/api/copy");
+const dialog = () => screen.queryByRole("dialog");
+
+beforeEach(() => {
+  onRestart.mockReset();
+  onShowCopy.mockReset();
+  startMockApi({ "/api/session": session({ connected: true, name: "Ana" }), "/api/copy": () => json(made) });
+});
+
+function show(changes: Partial<Comparison> = {}) {
+  const c = { ...comparison, route: { ...comparison.route, id: "12345678" }, ...changes };
+  render(<ResultsScreen comparison={c} units="km" onRestart={onRestart} onShowCopy={onShowCopy} />);
+}
+
+/** It waits until the lines are on the roads. */
+const ready = () => waitFor(() => expect(button("Create an edited copy").disabled).toBe(false));
+
+async function decideAll() {
+  fireEvent.click(button("Use my line"));
+  fireEvent.click(button(/^5 137.5/));
+  fireEvent.click(button("Keep the route"));
+  await ready();
+}
+
+async function openForm() {
+  show();
+  await decideAll();
+  fireEvent.click(button("Create an edited copy"));
+  return screen.findByLabelText<HTMLInputElement>("Name of the copy");
+}
+
+describe("when a copy can be made", () => {
+  it("needs every change decided and at least one used", async () => {
+    show();
+    const create = button("Create an edited copy");
+    expect(create.disabled).toBe(true);
+    await decideAll();
+    fireEvent.click(button(/^3 101.5/));
+    fireEvent.click(button("Keep the route"));
+    expect(create.disabled).toBe(true);
+  });
+
+  it("does not wait for a change through the start, nor offers to use it", async () => {
+    show({ differences: [difference(3), difference(5, { crosses_start: true })] });
+    fireEvent.click(button("Use my line"));
+    await ready();
+    fireEvent.click(button(/^5 /));
+    expect(screen.getByText(/has to be changed by hand on RideWithGPS/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Use my line" })).toBeNull();
+  });
+});
+
+describe("creating it", () => {
+  it("sends the name and the chosen differences, and shows what changed", async () => {
+    const name = await openForm();
+    expect(name.value).toBe("Lakes Loop (edited)");
+    expect(screen.getByText("166.9 km (now 166.2), 1 change")).toBeTruthy();
+    expect(screen.getByText(/account \(Ana\)/)).toBeTruthy();
+    fireEvent.change(name, { target: { value: " Lakes Loop 2 " } });
+    fireEvent.click(button("Create the copy"));
+    await waitFor(() => expect(onShowCopy).toHaveBeenCalledWith(made));
+    expect(dialog()).toBeNull();
+    const body = JSON.parse(String(sent()[0].init!.body)) as CopyRequest;
+    const { from_m, to_m, ride_line } = difference(3);
+    expect(body).toEqual({
+      route: "12345678", length_m: comparison.route.length_m, name: "Lakes Loop 2", changes: [{ from_m, to_m, ride_line, on_roads: false, names: [] }],
+      attempt: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
+    });
+  });
+
+  it("sends once for a double click, and cannot be closed or left meanwhile", async () => {
+    let finish: (r: Response) => void = () => undefined;
+    answers["/api/copy"] = () => new Promise<Response>((resolve) => (finish = resolve));
+    await openForm();
+    const create = button("Create the copy");
+    act(() => {
+      create.click();
+      create.click();
+    });
+    fireEvent.click(button("Creating the copy..."));
+    expect(sent()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(fireEvent.keyDown(dialog()!, { key: "Escape" })).toBe(false);
+    expect(fireEvent(dialog()!, new Event("cancel", { cancelable: true }))).toBe(false);
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+    finish(json(made));
+    await waitFor(() => expect(onShowCopy).toHaveBeenCalledOnce());
+    const later = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(later);
+    expect(later.defaultPrevented).toBe(false);
+  });
+
+  it("asks for a name", async () => {
+    fireEvent.change(await openForm(), { target: { value: "  " } });
+    fireEvent.click(button("Create the copy"));
+    expect(screen.getByText("Give the copy a name.")).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+  });
+});
+
+describe("when creating fails", () => {
+  it.each([
+    ["no connection", undefined],
+    ["a proxy that gave up", () => new Response("<html>", { status: 504 })],
+    ["an unreadable answer", () => new Response("{", { status: 200 })],
+  ])("says the copy may exist after %s, also when reopened", async (_, answer) => {
+    if (answer) answers["/api/copy"] = answer;
+    else delete answers["/api/copy"];
+    await openForm();
+    fireEvent.click(button("Create the copy"));
+    await screen.findByText(/the copy may have been made/);
+    fireEvent.click(button("Cancel"));
+    expect(dialog()).toBeNull();
+    fireEvent.click(button("Create an edited copy"));
+    await screen.findByLabelText("Name of the copy");
+    expect(screen.getByText(/the copy may have been made/)).toBeTruthy();
+  });
+
+  it("shows the server's sentence and keeps the name", async () => {
+    answers["/api/copy"] = () => json({ detail: "RideWithGPS did not take the route." }, 502);
+    fireEvent.change(await openForm(), { target: { value: "Mine" } });
+    fireEvent.click(button("Create the copy"));
+    await screen.findByText("RideWithGPS did not take the route.");
+    expect(screen.getByLabelText<HTMLInputElement>("Name of the copy").value).toBe("Mine");
+  });
+
+  it("offers a new comparison when the route has changed", async () => {
+    answers["/api/copy"] = () => json({ detail: "The route has changed since you compared it." }, 409);
+    await openForm();
+    fireEvent.click(button("Create the copy"));
+    await screen.findByText("The route has changed since you compared it.");
+    expect(screen.queryByRole("button", { name: "Create the copy" })).toBeNull();
+    fireEvent.click(button("New comparison"));
+    expect(onRestart).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to connecting when the sign-in has expired", async () => {
+    answers["/api/copy"] = () => json({ detail: "Your RideWithGPS connection has expired." }, 401);
+    await openForm();
+    fireEvent.click(button("Create the copy"));
+    await screen.findByText("Your RideWithGPS connection has expired.");
+    const checks = calls.length;
+    fireEvent.focus(window);
+    expect(calls).toHaveLength(checks); // the old session would only fail again
+    const link = screen.getByRole("link", { name: "Connect RideWithGPS" });
+    link.parentElement!.addEventListener("click", (e) => e.preventDefault()); // no real tab in a test
+    fireEvent.click(link);
+    fireEvent.focus(window);
+    expect(await screen.findByLabelText("Name of the copy")).toBeTruthy();
+  });
+});
+
+describe("signing in", () => {
+  it("happens in another tab, and carries on with the name kept", async () => {
+    fireEvent.change(await openForm(), { target: { value: "Mine" } });
+    fireEvent.click(button("Cancel"));
+    answers["/api/session"] = session({});
+    fireEvent.click(button("Create an edited copy"));
+    const link = await screen.findByRole("link", { name: "Connect RideWithGPS" });
+    expect(link.getAttribute("href")).toBe("/api/rwgps/login?tab=1");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener");
+    answers["/api/session"] = session({ connected: true });
+    fireEvent.focus(window);
+    expect((await screen.findByLabelText<HTMLInputElement>("Name of the copy")).value).toBe("Mine");
+  });
+
+  it("says when the server cannot connect at all", async () => {
+    answers["/api/session"] = session({ can_connect: false });
+    show();
+    await decideAll();
+    fireEvent.click(button("Create an edited copy"));
+    expect(await screen.findByText(/not set up to connect to RideWithGPS/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect RideWithGPS" })).toBeNull();
+  });
+});
+
+it("keeps the finished copy at hand, and makes another once decisions change", async () => {
+  await openForm();
+  fireEvent.click(button("Create the copy"));
+  fireEvent.click(await screen.findByRole("button", { name: "See what changed" }));
+  expect(onShowCopy).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("button", { name: /another copy/ })).toBeNull();
+  fireEvent.click(button("Use my line"));
+  fireEvent.click(button("See the last copy"));
+  expect(onShowCopy).toHaveBeenLastCalledWith(made);
+  fireEvent.click(button("Create another copy"));
+  fireEvent.click(await screen.findByRole("button", { name: "Create the copy" }));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+});

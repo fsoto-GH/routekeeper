@@ -7,7 +7,7 @@ beforeEach(() => {
 it("restores the route after signing in, once", async () => {
   const { rememberRoute, takeArrival } = await import("./arrival");
   rememberRoute("12345678");
-  expect(takeArrival()).toEqual({ routeText: "12345678", signInFailed: false });
+  expect(takeArrival()).toEqual({ routeText: "12345678", signInFailed: false, signInDone: false });
   expect(sessionStorage.length).toBe(0);
 });
 

@@ -28,6 +28,7 @@
   --rk-surface-hover: #242424;
   --rk-surface-raised: #2a2a2a;
   --rk-input-bg: #222222;
+  --rk-scrim: rgba(0, 0, 0, 0.6);
   --rk-kept-bg: #3a3a38;      /* "Keep the route" when chosen */
 
   /* ── Lines ── */

@@ -1,12 +1,13 @@
+import numpy as np
 import pytest
 
 from routekeeper.geo.clean import clean_ride
-from routekeeper.geo.cues import for_rwgps, remap_cues
+from routekeeper.geo.cues import draft_cues, for_rwgps, remap_cues
 from routekeeper.geo.deviations import analyse
 from routekeeper.geo.match import match_ride
 from routekeeper.geo.splice import Replacement, splice_track, track_along
 
-from synth import L_ROUTE, ride, route_json
+from synth import L_ROUTE, PROJ, ride, route_json, route_latlon
 
 DETOUR_RIDE = [(0, 0), (4000, 0), (4000, 500), (5000, 500), (5000, 0), (6000, 0), (6000, 4000)]
 
@@ -82,6 +83,49 @@ def test_draft_turns_for_detour(setup):
 
 def test_overlapping_replacements_rejected(setup):
     track, _, rep = setup
-    other = Replacement(rep.route_from_m + 100, rep.route_to_m + 100, rep.path_latlon)
+    other = Replacement(rep.route_from_m + 200, rep.route_to_m + 100, rep.path_latlon)
     with pytest.raises(ValueError):
         splice_track(track, [rep, other])
+
+
+def test_a_burst_of_turns_becomes_one_cue():
+    from routekeeper.geo.cues import _bursts
+    lone, pair = (0.0, 90.0), [(500.0, 90.0), (540.0, -90.0)]
+    burst = [(1000.0, 90.0), (1050.0, -130.0), (1100.0, 130.0)]
+    assert _bursts([lone, *pair, *burst]) == [[lone], [pair[0]], [pair[1]], burst]
+
+
+def test_a_new_turn_is_marked_at_the_corner_when_points_are_far_apart():
+    # The section starts between two points that are 170 m apart.
+    old = route_json([(0, 0), (3400, 0)])["track_points"][::9]
+    lat, lon = route_latlon([(1500, 0), (1500, 600), (2500, 600), (2500, 0)], spacing=25.0)
+    sp = splice_track(old, [Replacement(1500, 2500, np.c_[lat, lon].tolist())])
+    corners = [(1500, 0), (1500, 600), (2500, 600), (2500, 0)]
+    xy = PROJ.to_xy([c["y"] for c in draft_cues(sp)], [c["x"] for c in draft_cues(sp)])
+    assert len(xy) == 4 and all(np.hypot(*(p - c)) < 20 for p, c in zip(xy, corners))
+
+
+def test_new_turns_get_the_names_of_the_roads(setup):
+    track, cues, rep = setup
+    sp = splice_track(track, [rep])
+    lo, hi = sp.changed[0]
+    start = sp.track[sp.begins[0]]["d"]
+    turns = [d["d"] - start for d in draft_cues(sp)]
+    # The first turn has no name, the third stays on its road, and the last goes back onto the route.
+    names = [(turns[1], turns[3], "Orth Road"), (turns[3], turns[3] + 200, "Main St")]
+    texts = [d["n"] for d in draft_cues(sp, names=[names])]
+    assert texts == ["Left (check road name)", "Turn right onto Orth Road", "Turn right to stay on Orth Road",
+                     "Turn left onto Main St"]
+    assert [d["t"] for d in draft_cues(sp, names=[names])] == ["Left", "Right", "Right", "Left"]
+
+
+def test_a_name_has_to_cover_half_of_the_stretch():
+    from routekeeper.geo.cues import _burst_text, road_at
+    names = [(0, 30, "A"), (30, 100, "B"), (200, 210, "C")]
+    assert road_at(names, 0, 100) == "B"
+    assert road_at(names, 180, 260) is None
+    assert road_at([], 0, 100) is None
+    # A road that comes in two pieces still counts as one.
+    assert road_at([(0, 30, "A"), (30, 50, "B"), (50, 80, "A")], 0, 100) == "A"
+    assert _burst_text([0, 10, 20], names) == "3 turns close together to B"
+    assert _burst_text([300, 310, 320], names) == "3 turns close together (check road names)"

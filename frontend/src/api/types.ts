@@ -44,9 +44,21 @@ export interface Near {
   offset_m: number;
 }
 
+/** A stop on the way, within a detour. */
+export interface SideTrip {
+  /** The points between the two places of each cut in `ride_line` can be left out. */
+  cuts: [number, number][];
+  /** How far along the ride line it starts. */
+  at_m: number;
+  /** How much shorter the line gets without it. */
+  length_m: number;
+}
+
 export interface Difference {
   n: number;
   kind: DifferenceKind;
+  /** Skips only: the ride went along this stretch, but the route goes over it more times. */
+  repeat: boolean;
   from_m: number;
   to_m: number;
   route_m: number;
@@ -56,7 +68,19 @@ export interface Difference {
   incomplete: boolean;
   route_line: LatLon[];
   ride_line: LatLon[];
+  side_trips: SideTrip[];
   near: Near;
+  /** Worked out by the page: `ride_line` is on the roads of the map now, instead of where the GPS was. */
+  on_roads?: boolean;
+  /** Worked out by the page: the roads along `ride_line`, and a little before and after it. */
+  road_names?: RoadStretch[];
+}
+
+/** Metres along the ride line. Below 0 and past its end it is on the route. */
+export interface RoadStretch {
+  from_m: number;
+  to_m: number;
+  name: string;
 }
 
 export interface Comparison {
@@ -66,6 +90,73 @@ export interface Comparison {
   start_m: number | null;
   coverage_pct: number;
   differences: Difference[];
+}
+
+export interface CopyRequest {
+  route: string;
+  length_m: number;
+  name: string;
+  /** One per try, so a request the browser sends twice makes one route. */
+  attempt: string;
+  changes: (Pick<Difference, "from_m" | "to_m" | "ride_line"> & { on_roads: boolean; names: RoadStretch[] })[];
+}
+
+export interface CueNote {
+  /** Lasts until the cue is changed. */
+  id: string;
+  text: string;
+  type: string;
+  at_m: number;
+  lat: number;
+  lon: number;
+}
+
+export interface Copy {
+  id: string;
+  url: string;
+  name: string;
+  length_m: number;
+  private: boolean;
+  cues_ok: boolean;
+}
+
+/** One change in a copy. Distances without "original" are along the copy. */
+export interface Section {
+  n: number;
+  from_m: number;
+  to_m: number;
+  original_from_m: number;
+  original_to_m: number;
+  line: LatLon[];
+  original_line: LatLon[];
+  near: Near;
+}
+
+export interface Changes {
+  copy: RouteSummary;
+  original: RouteSummary;
+  private: boolean;
+  /** The copy was made here, so its cues can be changed here. */
+  editable: boolean;
+  /** The original has cues and the copy has none. */
+  no_cues: boolean;
+  sections: Section[];
+  new_cues: CueNote[];
+  edited_cues: (CueNote & { was: string })[];
+  check_cues: CueNote[];
+  /** Places and distances of these are on the original. */
+  removed_cues: CueNote[];
+  lost_controls: { text: string; lat: number; lon: number }[];
+}
+
+export type CueEdit = { id: string; action: "edit"; text: string; type: string } | { id: string; action: "remove" };
+
+export interface CuesRequest {
+  copy: string;
+  /** Empty when the copy says itself which route it came from. */
+  original: string;
+  attempt: string;
+  cues: CueEdit[];
 }
 
 /** Where the ride comes from: a ride on RideWithGPS or uploaded files. */

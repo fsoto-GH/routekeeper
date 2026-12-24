@@ -1,21 +1,27 @@
 /** The live map: MapLibre objects behind a small interface, so React stays out of the way. */
 import { Map as LibreMap, Marker, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
-import type { Comparison } from "../api/types";
-import type { Decisions } from "../lib/decisions";
+import type { LatLon } from "../api/types";
 import type { Bounds } from "../lib/geo";
-import { controlMarks, differenceFeatures, linesFeature, numberMarks, viewBounds } from "./mapData";
-import { DIFFERENCE_SOURCE, lineLayers, readToken, RIDE_SOURCE, ROUTE_SOURCE } from "./mapStyles";
+import type { Units } from "../lib/units";
+import { controlFeatures, controlMarks, distanceFeatures, linesFeature, type MapBase, type MapDrawing } from "./mapData";
+import { ARROW_PIXEL_RATIO, arrowImages, arrowLayers } from "./arrows";
+import { CONTROL_SOURCE, DIFFERENCE_SOURCE, DISTANCE_SOURCE, distanceLayers, FIRST_DISTANCE_LAYER, lineLayers, readToken, RIDE_SOURCE, ROUTE_SOURCE } from "./mapStyles";
 import { spreadOffsets } from "./spread";
 
 const MAX_ZOOM = 16;
 const MARK_GAP_PX = 36;
 
 export interface RideMapState {
-  decisions: Decisions;
+  drawing: MapDrawing;
   selected: number | null;
+  /** What to show: the selected difference, a place, or everything. */
+  view: Bounds | null;
+  /** A place to point at. */
+  spot: LatLon | null;
   /** What each numbered mark is called, by difference number. */
   markLabels: Record<number, string>;
   label: string;
+  units: Units;
 }
 
 export interface RideMapEvents {
@@ -27,6 +33,13 @@ export interface RideMapEvents {
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+function spotElement(): HTMLElement {
+  const element = document.createElement("div");
+  element.className = "rk-spot";
+  element.setAttribute("aria-hidden", "true"); // the list says where it is
+  return element;
+}
+
 /** Room around the lines, in proportion to the map, and clear of the button at the top. */
 function paddingFor(width: number, height: number) {
   const side = Math.min(160, Math.round(Math.min(width, height) * 0.18));
@@ -36,30 +49,37 @@ function paddingFor(width: number, height: number) {
 export class RideMap {
   private readonly map: LibreMap;
   private readonly marks = new Map<number, { marker: Marker; button: HTMLButtonElement }>();
+  private readonly spot = new Marker({ element: spotElement() });
   private styleReady = false;
+  private drawn: MapDrawing;
+  private drawnUnits: Units;
   private userMoved = false;
 
   /** Throws when the browser cannot draw the map. */
   constructor(
     container: HTMLElement,
     style: StyleSpecification,
-    private readonly comparison: Comparison,
+    private readonly base: MapBase,
     private state: RideMapState,
     private readonly events: RideMapEvents,
   ) {
-    const { route, ride, differences } = comparison;
-    const { decisions } = state;
+    const { route, rideLines } = base;
+    const { drawing, units } = state;
+    this.drawn = drawing;
+    this.drawnUnits = units;
     this.map = new LibreMap({
       container,
       style: {
         ...style,
         sources: {
           ...style.sources,
-          [ROUTE_SOURCE]: { type: "geojson", data: linesFeature([route.track]) },
-          [RIDE_SOURCE]: { type: "geojson", data: linesFeature(ride.lines) },
-          [DIFFERENCE_SOURCE]: { type: "geojson", data: differenceFeatures(differences, decisions) },
+          [ROUTE_SOURCE]: { type: "geojson", data: drawing.routeLine },
+          [RIDE_SOURCE]: { type: "geojson", data: linesFeature(rideLines) },
+          [DIFFERENCE_SOURCE]: { type: "geojson", data: drawing.differences },
+          [DISTANCE_SOURCE]: { type: "geojson", data: distanceFeatures(route, units) },
+          [CONTROL_SOURCE]: { type: "geojson", data: controlFeatures(route.controls) },
         },
-        layers: [...style.layers, ...lineLayers(readToken)],
+        layers: [...style.layers, ...lineLayers(readToken), ...distanceLayers(readToken, Boolean(style.glyphs))],
       },
       attributionControl: false, // shown by MapPane, always visible
       dragRotate: false,
@@ -75,7 +95,9 @@ export class RideMap {
 
     this.map.once("style.load", () => {
       this.styleReady = true;
-      this.drawDecisions();
+      this.addArrows();
+      this.draw();
+      this.drawDistances();
     });
     this.map.on("movestart", (e) => {
       // Our own zooms have no original event; mouse, touch, wheel and keys do.
@@ -85,18 +107,22 @@ export class RideMap {
     });
     this.map.on("move", () => this.placeNumbers());
     this.map.on("resize", () => {
-      if (!this.userMoved) this.show(false);
+      // Behind another screen the map has no size, and nothing to fit.
+      if (!this.userMoved && this.map.getContainer().clientWidth) this.show(false);
     });
     this.show(false);
     this.update(state);
   }
 
-  /** Follow new decisions, wording or units. Does not move the map. */
+  /** Follow new lines, wording or units. Does not move the map. */
   update(state: RideMapState): void {
     this.state = state;
     this.map.getCanvas().setAttribute("aria-label", state.label);
-    this.drawDecisions();
-    for (const { n, tone } of numberMarks(this.comparison.differences, state.decisions)) {
+    this.draw();
+    this.drawDistances();
+    if (state.spot) this.spot.setLngLat([state.spot[1], state.spot[0]]).addTo(this.map);
+    else this.spot.remove();
+    for (const { n, tone } of state.drawing.marks) {
       const button = this.marks.get(n)?.button;
       if (!button) continue;
       button.dataset.tone = tone;
@@ -105,9 +131,9 @@ export class RideMap {
     }
   }
 
-  /** Go to the selected difference, or to the whole route. */
+  /** Go to what is selected, or to the whole route. */
   show(animate = true): void {
-    const bounds: Bounds | null = viewBounds(this.comparison, this.state.selected);
+    const bounds = this.state.view;
     if (!bounds) return;
     this.userMoved = false;
     const { clientWidth, clientHeight } = this.map.getContainer();
@@ -124,15 +150,29 @@ export class RideMap {
     this.map.remove();
   }
 
-  private drawDecisions(): void {
-    if (!this.styleReady) return;
-    this.map
-      .getSource<GeoJSONSource>(DIFFERENCE_SOURCE)
-      ?.setData(differenceFeatures(this.comparison.differences, this.state.decisions));
+  private draw(): void {
+    const { drawing } = this.state;
+    if (!this.styleReady || drawing === this.drawn) return;
+    this.drawn = drawing;
+    this.map.getSource<GeoJSONSource>(DIFFERENCE_SOURCE)?.setData(drawing.differences);
+    this.map.getSource<GeoJSONSource>(ROUTE_SOURCE)?.setData(drawing.routeLine);
+  }
+
+  /** The arrow pictures have to be there before the layers that use them. */
+  private addArrows(): void {
+    for (const [name, picture] of arrowImages(readToken)) this.map.addImage(name, picture, { pixelRatio: ARROW_PIXEL_RATIO });
+    for (const layer of arrowLayers()) this.map.addLayer(layer, FIRST_DISTANCE_LAYER);
+  }
+
+  private drawDistances(): void {
+    const { units } = this.state;
+    if (!this.styleReady || units === this.drawnUnits) return;
+    this.drawnUnits = units;
+    this.map.getSource<GeoJSONSource>(DISTANCE_SOURCE)?.setData(distanceFeatures(this.base.route, units));
   }
 
   private addControls(): void {
-    for (const { name, at } of controlMarks(this.comparison.route.controls)) {
+    for (const { name, at } of controlMarks(this.base.route.controls)) {
       const element = document.createElement("div");
       element.className = "rk-control-mark";
       element.setAttribute("role", "img");
@@ -145,7 +185,7 @@ export class RideMap {
   }
 
   private addNumbers(): void {
-    for (const { n, at } of numberMarks(this.comparison.differences, this.state.decisions)) {
+    for (const { n, at } of this.state.drawing.marks) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "rk-number-mark";

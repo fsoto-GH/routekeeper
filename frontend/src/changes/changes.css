@@ -1,0 +1,80 @@
+.rk-changes__facts { display: flex; align-items: center; gap: 12px; }
+.rk-copy__private {
+  padding: 1px 10px;
+  border: 1px solid var(--rk-success-border);
+  border-radius: 999px;
+  background: var(--rk-success-bg);
+  color: var(--rk-success-text);
+  font-size: var(--rk-text-sm);
+}
+.rk-side__action .rk-link { margin: 0 0 0 -8px; }
+.rk-side__action .rk-problem:empty { display: none; }
+
+/* ── What to check ── */
+.rk-checklist { border: 1px solid var(--rk-border); border-radius: var(--rk-radius-lg); background: var(--rk-surface); }
+.rk-checklist summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: var(--rk-radius-lg);
+  list-style: none;
+  cursor: pointer;
+}
+.rk-checklist summary::-webkit-details-marker { display: none; }
+.rk-checklist summary:hover { background: var(--rk-surface-hover); }
+.rk-checklist summary:focus-visible { outline-offset: -2px; }
+.rk-checklist summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 4px 0 auto;
+  border: solid var(--rk-text-2);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.rk-checklist[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.rk-checklist h3 { margin: 0; font-family: var(--rk-font-heading); font-weight: 500; font-size: var(--rk-text-md); }
+.rk-checklist__count {
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--rk-border);
+  color: var(--rk-text-2);
+  font-family: var(--rk-font-data);
+  font-weight: 700;
+  text-align: center;
+}
+.rk-checklist > p { padding: 0 14px 8px; font-size: var(--rk-text-sm); }
+.rk-checklist li { border-top: 1px solid var(--rk-border); }
+.rk-checklist li:last-child, .rk-checklist li:last-child .rk-cue__head:last-child { border-radius: 0 0 var(--rk-radius-lg) var(--rk-radius-lg); }
+.rk-cue__head {
+  width: 100%;
+  min-height: var(--rk-tap);
+  padding: 9px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rk-cue__head:hover { background: var(--rk-surface-hover); }
+.rk-cue__head:focus-visible { outline-offset: -2px; }
+.rk-cue__head[aria-pressed='true'] { background: var(--rk-surface-raised); box-shadow: inset 3px 0 0 var(--rk-accent); }
+.rk-checklist button[data-place] { display: grid; grid-template-columns: 58px 20px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.rk-checklist .rk-figure { font-size: 1.0625rem; color: var(--rk-text-2); text-align: right; }
+.rk-checklist small { display: block; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-checklist .rk-cue__draft { color: var(--rk-map-pending); }
+.rk-checklist li[data-draft='remove'] .rk-cue__text { color: var(--rk-text-2); text-decoration: line-through; }
+.rk-cue__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-checklist li > .rk-cue__actions { padding: 8px 14px 12px; }
+.rk-cue__actions .rk-btn { flex: 1 1 72px; padding: 0 8px; }
+.rk-cue__actions .rk-btn[aria-pressed='true'] { border-color: var(--rk-text-muted); background: var(--rk-kept-bg); }
+.rk-cue__form { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 14px; }
+.rk-turn { width: 20px; height: 20px; align-self: start; margin-top: 3px; fill: none; stroke: var(--rk-link); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rk-turn circle { fill: var(--rk-text-muted); stroke: none; }
+
+/* ── Before there is anything to show ── */
+.rk-changes-wait { width: 100%; max-width: 640px; margin: 0 auto; padding: 56px 24px; display: flex; flex-direction: column; gap: 16px; }
+.rk-changes-wait h1 { font-size: var(--rk-text-xl); }
+.rk-changes-original { display: flex; flex-direction: column; gap: 10px; }

@@ -68,6 +68,61 @@ export function middlePoint(line: LatLon[]): LatLon {
   return line[0];
 }
 
+/**
+ * The places at every `every` metres along a line that is `length` metres long.
+ * The length comes from the server, so the places agree with its distances.
+ */
+export function placesAlong(line: LatLon[], length: number, every: number): LatLon[] {
+  const steps = line.slice(1).map((p, i) => metresBetween(line[i], p));
+  const scale = length / steps.reduce((a, b) => a + b, 0);
+  const places: LatLon[] = [];
+  let done = 0;
+  steps.forEach((step, i) => {
+    const size = step * scale;
+    const [a, b] = [line[i], line[i + 1]];
+    for (let next = (places.length + 1) * every; size > 0 && next <= done + size; next += every) {
+      const t = (next - done) / size;
+      places.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    done += size;
+  });
+  return places;
+}
+
+export const lineLength = (line: LatLon[]) => line.slice(1).reduce((sum, p, i) => sum + metresBetween(line[i], p), 0);
+
+/** Cuts pieces out of a line by metres along it, going by a length that comes from the server. */
+function cutter(line: LatLon[], length: number): (from: number, to: number) => LatLon[] {
+  const steps = line.slice(1).map((p, i) => metresBetween(line[i], p));
+  const scale = length / steps.reduce((a, b) => a + b, 0);
+  const along = [0];
+  for (const step of steps) along.push(along[along.length - 1] + step * scale);
+  const at = (m: number): LatLon => {
+    const found = along.findIndex((d) => d >= m);
+    const i = found < 0 ? along.length - 1 : Math.max(1, found);
+    const t = Math.min(1, (m - along[i - 1]) / (along[i] - along[i - 1] || 1));
+    const [a, b] = [line[i - 1], line[i]];
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  return (from, to) => [at(from), ...line.filter((_, i) => along[i] > from + 0.01 && along[i] < to - 0.01), at(to)];
+}
+
+export const stretchOf = (line: LatLon[], length: number, from: number, to: number) => cutter(line, length)(from, to);
+
+/** A line without the stretches given in metres along it, as the pieces that are left. */
+export function withoutStretches(line: LatLon[], length: number, stretches: [from: number, to: number][]): LatLon[][] {
+  if (!stretches.length) return [line];
+  const piece = cutter(line, length);
+  const pieces: LatLon[][] = [];
+  let done = 0;
+  for (const [from, to] of [...stretches].sort((a, b) => a[0] - b[0])) {
+    if (from > done) pieces.push(piece(done, Math.min(from, length)));
+    done = Math.max(done, to);
+  }
+  if (done < length) pieces.push(piece(done, length));
+  return pieces;
+}
+
 export interface Sketch {
   path: string;
   /** Turns a place on the route into drawing coordinates. */

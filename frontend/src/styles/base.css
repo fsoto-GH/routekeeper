@@ -47,6 +47,9 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
   outline-offset: 2px;
 }
 
+.rk-screen { display: contents; }
+.rk-screen[hidden] { display: none; }
+
 /* ── Header ── */
 .rk-app {
   height: 100vh;
@@ -135,6 +138,21 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
 .rk-btn--primary:disabled,
 .rk-btn--primary[aria-disabled='true'],
 .rk-btn--primary[aria-disabled='true']:hover { background: var(--rk-surface-raised); color: var(--rk-text-2); }
+.rk-btn--busy { display: flex; align-items: center; justify-content: center; gap: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .rk-btn--busy::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--rk-border-strong);
+    border-top-color: var(--rk-accent);
+    border-radius: 50%;
+    animation: rk-turn 0.9s linear infinite;
+  }
+}
+@keyframes rk-turn { to { transform: rotate(1turn); } }
+a.rk-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--rk-text); text-decoration: none; }
+a.rk-btn--primary { color: var(--rk-on-accent); }
 .rk-link {
   align-self: flex-start;
   min-height: var(--rk-tap);
@@ -148,6 +166,23 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
 }
 .rk-link:hover { text-decoration: underline; }
 
+/* ── Text field ── */
+.rk-field { display: flex; flex-direction: column; gap: 6px; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-field input,
+.rk-field select {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--rk-border-strong);
+  border-radius: var(--rk-radius);
+  background: var(--rk-input-bg);
+  color: var(--rk-text);
+  font: inherit;
+  font-size: var(--rk-text-md);
+}
+.rk-field input::placeholder { color: var(--rk-text-muted); opacity: 1; }
+.rk-field input[aria-invalid='true'] { border-color: var(--rk-danger-text); }
+
 .rk-narrow { display: none !important; }
 
 /* ── Phone (iPhone 17, 402px): keep this block last ── */
@@ -158,5 +193,6 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
     min-height: calc(53px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 8px 0 16px;
   }
+  .rk-field input, .rk-field select { font-size: 1rem; } /* smaller text makes iOS zoom in */
   .rk-header[data-screen='start'] .rk-units { display: none; }
 }

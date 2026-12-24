@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LatLon } from "../api/types";
-import { boundsOf, furthestPoint, metresBetween, middlePoint, sketchLine } from "./geo";
+import { boundsOf, furthestPoint, metresBetween, middlePoint, sketchLine, withoutStretches } from "./geo";
 
 const road: LatLon[] = [[42, -88], [42, -87.99]];
 
@@ -25,6 +25,22 @@ describe("where a number goes", () => {
     expect(lat).toBe(42);
     expect(lon).toBeCloseTo(-87.995, 6);
     expect(middlePoint([[42, -88]])).toEqual([42, -88]);
+  });
+});
+
+describe("a line without some stretches", () => {
+  const line: LatLon[] = [[42, -88], [42, -87.9], [42, -87.8]];
+
+  it("keeps the pieces between them, at the server's distances", () => {
+    // Said to be 200 m long, so the middle point is at 100 m.
+    const pieces = withoutStretches(line, 200, [[150, 160], [50, 120]]);
+    expect(pieces.map((p) => p.map(([, lon]) => Number(lon.toFixed(4))))).toEqual([[-88, -87.95], [-87.88, -87.85], [-87.84, -87.8]]);
+  });
+
+  it("can lose its start or its end", () => {
+    expect(withoutStretches(line, 200, [[0, 100]])).toEqual([[line[1], line[2]]]);
+    expect(withoutStretches(line, 200, [[100, 201]])).toEqual([[line[0], line[1]]]);
+    expect(withoutStretches(line, 200, [])).toEqual([line]);
   });
 });
 
