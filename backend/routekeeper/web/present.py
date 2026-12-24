@@ -1,0 +1,127 @@
+"""Turn a route, a ride and their comparison into the JSON the page uses (see API.md)."""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from typing import Optional
+
+import numpy as np
+
+from ..geo.clean import CleanRide
+from ..geo.core import InputError, haversine_m
+from ..geo.deviations import Analysis, Deviation
+from ..geo.splice import track_along
+
+SKIP_RIDE_M = 200.0     # a skipped section has less riding than this
+LOOP_CLOSE_M = 500.0
+SAME_CONTROL_M = 500.0  # a POI and a cue this close are the same control
+
+_CONTROL = re.compile(r"\bcontr[oô]le?s?\b", re.IGNORECASE)
+_NUMBERED = re.compile(r"^\W*(contr[oô]le?)\s*#?\s*(\d+)\b", re.IGNORECASE)
+
+
+def _latlon(points) -> list[list[float]]:
+    return [[round(float(a), 5), round(float(b), 5)] for a, b in points]
+
+
+def short_name(label: str) -> str:
+    """'Control 2: Walgreen's on right, 2155 Randall Rd' -> 'Control 2'."""
+    m = _NUMBERED.match(label)
+    if m:
+        return f"Control {m.group(2)}"
+    text = re.split(r"[,;:(]", label, maxsplit=1)[0].strip() or label.strip()
+    return text if len(text) <= 32 else text[:31].rstrip() + "…"
+
+
+def _candidates(route: dict):
+    """(lat, lon, label, distance along or None) for every control, best source first."""
+    for cue in route.get("course_points") or []:
+        label = str(cue.get("n") or "").strip()
+        # A generic cue counts only when it names the control, not "Depart control and continue".
+        if cue.get("y") is not None and (str(cue.get("t") or "").lower() == "control" or _NUMBERED.match(label)):
+            yield float(cue["y"]), float(cue["x"]), label or "Control", cue.get("i")
+    for poi in route.get("points_of_interest") or []:
+        kind = " ".join(str(poi.get(k) or "") for k in ("poi_type_name", "type_name", "type"))
+        label = str(poi.get("name") or "").strip()
+        if poi.get("lat") is not None and (_CONTROL.search(kind) or _NUMBERED.match(label)):
+            yield float(poi["lat"]), float(poi["lng"]), label or "Control", None
+
+
+def controls(route: dict, along: np.ndarray) -> list[dict]:
+    track = route["track_points"]
+    lat = np.array([p["y"] for p in track], dtype=float)
+    lon = np.array([p["x"] for p in track], dtype=float)
+    out: list[dict] = []
+    for la, lo, label, index in _candidates(route):
+        if index is None or not 0 <= int(index) < len(track):
+            index = int(haversine_m(la, lo, lat, lon).argmin())
+        at, name = float(along[int(index)]), short_name(label)
+        same = any((c["name"] == name and _NUMBERED.match(label)) or
+                   float(haversine_m(la, lo, c["lat"], c["lon"])) < SAME_CONTROL_M and abs(c["at_m"] - at) < 2 * SAME_CONTROL_M
+                   for c in out)
+        if not same:
+            out.append({"name": name, "label": label, "lat": round(la, 5), "lon": round(lo, 5), "at_m": round(at, 1)})
+    return sorted(out, key=lambda c: c["at_m"])
+
+
+def route_summary(route: dict, route_id: Optional[str]) -> dict:
+    track = route.get("track_points") or []
+    if len(track) < 2:
+        raise InputError("That route has no track.")
+    along = track_along(track)
+    first, last = track[0], track[-1]
+    return {
+        "id": route_id, "name": str(route.get("name") or "Untitled route"),
+        "url": f"https://ridewithgps.com/routes/{route_id}" if route_id else None,
+        "length_m": round(float(along[-1]), 1),
+        "loop": float(haversine_m(first["y"], first["x"], last["y"], last["x"])) <= LOOP_CLOSE_M,
+        "track": _latlon((p["y"], p["x"]) for p in track),
+        "controls": controls(route, along),
+    }
+
+
+def _section(track: list[dict], along: np.ndarray, a: float, b: float) -> list[tuple[float, float]]:
+    lat = np.array([p["y"] for p in track], dtype=float)
+    lon = np.array([p["x"] for p in track], dtype=float)
+    at = lambda m: (float(np.interp(m, along, lat)), float(np.interp(m, along, lon)))
+    inside = np.flatnonzero((along > a) & (along < b))
+    return [at(a), *((float(lat[i]), float(lon[i])) for i in inside), at(b)]
+
+
+def _near(at: float, length: float, ctrls: list[dict]) -> dict:
+    places = [("Start", 0.0), *((c["name"], c["at_m"]) for c in ctrls), ("Finish", length)]
+    # A control at the start or finish is the better name for that place.
+    name, where = min(places, key=lambda p: (round(abs(at - p[1]), -2), p[0] in ("Start", "Finish")))
+    return {"name": name, "offset_m": round(at - where, 1)}
+
+
+def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[dict]) -> dict:
+    length = float(along[-1])
+    kind = "skip" if d.kind == "detour" and d.rider_len_m < SKIP_RIDE_M else d.kind
+    if d.crosses_start:
+        line = _section(track, along, d.route_from_m, length) + _section(track, along, 0.0, d.route_to_m)
+    else:
+        line = _section(track, along, d.route_from_m, d.route_to_m)
+    return {
+        "n": d.number, "kind": kind, "from_m": d.route_from_m, "to_m": d.route_to_m,
+        "route_m": d.route_len_m, "ride_m": d.rider_len_m, "max_sep_m": d.max_sep_m,
+        "crosses_start": d.crosses_start, "incomplete": d.incomplete,
+        "route_line": _latlon(line), "ride_line": _latlon(d.rider_latlon),
+        "near": _near(d.route_from_m, length, ctrls),
+    }
+
+
+def comparison(route: dict, route_id: Optional[str], ride: CleanRide, result: Analysis,
+               ride_name: Optional[str], ride_date: Optional[date | datetime]) -> dict:
+    summary = route_summary(route, route_id)
+    along = track_along(route["track_points"])
+    steps = [haversine_m(s[:-1, 0], s[:-1, 1], s[1:, 0], s[1:, 1]).sum() for s in ride.segments]
+    return {
+        "route": summary,
+        "ride": {
+            "name": ride_name, "date": ride_date.strftime("%Y-%m-%d") if ride_date else None,
+            "length_m": round(float(sum(steps)), 1), "lines": [_latlon(s) for s in ride.segments],
+        },
+        "direction": result.direction, "start_m": result.start_offset_m, "coverage_pct": result.coverage_pct,
+        "differences": [_difference(d, route["track_points"], along, summary["controls"]) for d in result.deviations],
+    }

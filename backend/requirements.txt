@@ -1,0 +1,8 @@
+numpy>=2.0
+scipy>=1.13
+fitdecode>=0.10
+httpx==0.28.1
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.18
+cryptography>=43

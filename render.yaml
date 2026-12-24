@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: routekeeper
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    numInstances: 1            # the request limits are kept in memory
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PUBLIC_URL        # https://... of this service
+        sync: false
+      - key: CLIENT_IP_HEADER  # check on the first deploy that Render sends it and visitors cannot
+        value: cf-connecting-ip
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: RWGPS_CLIENT_ID
+        sync: false
+      - key: RWGPS_CLIENT_SECRET
+        sync: false

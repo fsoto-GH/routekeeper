@@ -1,0 +1,75 @@
+/*
+ * routekeeper design tokens — the only file allowed to contain colour values.
+ * Sources: fsoto-gh.github.io (surfaces, type, status badges) and
+ * CyclingPacingCalculator (accent blue, numeric display font).
+ * The fonts are loaded in index.html.
+ */
+:root {
+  color-scheme: dark;
+
+  /* ── Type ── */
+  --rk-font-heading: 'Lexend', -apple-system, 'Segoe UI', sans-serif;
+  --rk-font-body: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --rk-font-data: 'Barlow Condensed', -apple-system, sans-serif;
+
+  --rk-text-xs: 0.75rem;    /* map credit */
+  --rk-text-sm: 0.875rem;
+  --rk-text-md: 0.9375rem;  /* body */
+  --rk-text-lg: 1.125rem;   /* card titles */
+  --rk-text-xl: 1.5rem;     /* results title */
+  --rk-text-2xl: 2rem;      /* start title */
+  --rk-data-sm: 1.0625rem;  /* numbers in circles */
+  --rk-data-md: 1.1875rem;  /* figures */
+  --rk-data-lg: 1.625rem;
+
+  /* ── Surfaces (portfolio) ── */
+  --rk-bg: #181818;
+  --rk-surface: #202020;
+  --rk-surface-hover: #242424;
+  --rk-surface-raised: #2a2a2a;
+  --rk-input-bg: #222222;
+  --rk-kept-bg: #3a3a38;      /* "Keep the route" when chosen */
+
+  /* ── Lines ── */
+  --rk-border: #303030;
+  --rk-border-hover: #4a4a4a;
+  --rk-border-strong: #505050;
+
+  /* ── Text ── */
+  --rk-text: #ffffff;
+  --rk-text-2: #b0b0b0;
+  --rk-text-muted: #8a8a8a;   /* placeholders and outlines */
+
+  /* ── Accent (CPC nav) ── */
+  --rk-accent: #3b8cf0;
+  --rk-accent-hover: #5a9ff3;
+  --rk-on-accent: #0b1420;
+  --rk-link: #60a5fa;
+
+  /* ── Status (bg / border / text, from the portfolio badges) ── */
+  --rk-success-bg: #0b2e22; --rk-success-border: #1D9E75; --rk-success-text: #5DCAA5;
+  --rk-danger-bg: #2d0a0a;  --rk-danger-border: #A32D2D;  --rk-danger-text: #F09595;
+  --rk-neutral-text: #B4B2A9;
+
+  /* ── Map (lines are read by src/map/mapStyles.ts) ── */
+  --rk-map-bg: #121212;
+  --rk-map-route: #3b8cf0;
+  --rk-map-rider: #f0f2f5;
+  --rk-map-pending: #fbbf24;
+  --rk-map-accepted: #5DCAA5;
+  --rk-map-rejected: #B4B2A9;
+  --rk-map-marker-text: #181818;
+
+  /* ── Shape & motion ── */
+  --rk-radius-sm: 4px;
+  --rk-radius: 6px;
+  --rk-radius-lg: 8px;
+  --rk-space-1: 0.25rem;
+  --rk-space-2: 0.5rem;
+  --rk-space-3: 0.75rem;
+  --rk-space-4: 1rem;
+  --rk-space-6: 1.5rem;
+  --rk-header-h: 60px;
+  --rk-tap: 44px;
+  --rk-transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}

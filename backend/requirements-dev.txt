@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest
+python-dotenv
+gpxpy==1.6.2  # writes the GPX files used in the tests

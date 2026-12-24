@@ -1,0 +1,120 @@
+.rk-results {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 381px minmax(0, 1fr);
+}
+
+/* ── List ── */
+.rk-side { min-height: 0; display: flex; flex-direction: column; padding-left: env(safe-area-inset-left); }
+.rk-side__scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+}
+.rk-side__title { display: flex; flex-direction: column; gap: 4px; }
+.rk-side__title h1 { font-size: var(--rk-text-xl); }
+.rk-side__title p { color: var(--rk-text-2); }
+.rk-side section { display: flex; flex-direction: column; gap: 10px; }
+.rk-side h2 { font-size: var(--rk-text-md); line-height: 1.45; }
+.rk-side .rk-side__others { gap: 8px; }
+.rk-items { display: flex; flex-direction: column; gap: 10px; }
+.rk-side__others .rk-items { gap: 4px; }
+
+.rk-side__action {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 24px;
+  padding: 16px 0 max(24px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rk-border);
+}
+.rk-side__action p { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+
+.rk-item { scroll-margin: 12px; border: 1px solid transparent; border-radius: var(--rk-radius-lg); }
+.rk-item--change { border-color: var(--rk-border); background: var(--rk-surface); }
+.rk-item[data-selected] { border-color: var(--rk-accent); }
+.rk-item__head {
+  width: 100%;
+  min-height: 50px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 13px;
+  border: 0;
+  border-radius: var(--rk-radius-lg);
+  background: none;
+  text-align: left;
+}
+.rk-item__head:hover { background: var(--rk-surface-hover); }
+.rk-item--change .rk-item__head { padding: 14px; }
+.rk-item__head .rk-figure { font-size: 1.125rem; color: var(--rk-text-2); }
+.rk-item__head .rk-figure[data-used] { color: var(--rk-text); }
+.rk-item__head .rk-figure--large { font-size: var(--rk-data-lg); color: var(--rk-text); }
+.rk-item__text { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.rk-item__text > span { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+
+.rk-item__number {
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rk-text-muted);
+  border-radius: 50%;
+  font-family: var(--rk-font-data);
+  font-weight: 700;
+  font-size: var(--rk-text-md);
+}
+.rk-item--change .rk-item__number {
+  width: 28px;
+  height: 28px;
+  margin-left: 0;
+  border: 0;
+  background: var(--rk-map-rejected);
+  color: var(--rk-map-marker-text);
+  font-size: var(--rk-data-sm);
+}
+.rk-item .rk-item__number[data-tone='review'] { background: var(--rk-map-pending); }
+.rk-item .rk-item__number[data-tone='use'] {
+  border-color: var(--rk-map-accepted);
+  background: var(--rk-map-accepted);
+  color: var(--rk-map-marker-text);
+}
+
+.rk-item__body { display: flex; flex-direction: column; gap: 12px; padding: 4px 13px 13px 53px; }
+.rk-item--change .rk-item__body { padding: 0 14px 14px 54px; }
+.rk-item__body p { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-choices .rk-btn { flex: 1 1 112px; padding: 0 8px; }
+.rk-choices [data-choice='use'][aria-pressed='true'] {
+  border-color: var(--rk-success-border);
+  background: var(--rk-success-bg);
+  color: var(--rk-success-text);
+}
+.rk-choices [data-choice='keep'][aria-pressed='true'] { border-color: var(--rk-neutral-text); background: var(--rk-kept-bg); }
+
+/* A phone on its side has no height to spare for a fixed button. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .rk-side { overflow: auto; }
+  .rk-side__scroll { flex: none; overflow: visible; }
+}
+
+/* ── Phone: keep this block last ── */
+@media (max-width: 700px) {
+  .rk-results { grid-template: minmax(180px, 300px) minmax(0, 1fr) / minmax(0, 1fr); }
+  .rk-map { grid-row: 1; }
+  .rk-side { grid-row: 2; padding-left: 0; }
+  .rk-side__scroll { gap: 18px; padding: 16px; }
+  .rk-side__title { gap: 2px; }
+  .rk-side__title h1 { font-size: 1.25rem; }
+  .rk-side__title p { font-size: var(--rk-text-sm); }
+  .rk-side__action { gap: 6px; margin: 0; padding: 12px 16px max(24px, env(safe-area-inset-bottom)); }
+  .rk-side__action p { font-size: 0.8125rem; }
+}

@@ -1,0 +1,39 @@
+import type { Units } from "../lib/units";
+
+interface Props {
+  units: Units;
+  onUnits: (units: Units) => void;
+  /** Given on the results screen only. */
+  onRestart?: () => void;
+}
+
+const NAMES: [Units, string][] = [
+  ["km", "Kilometres"],
+  ["mi", "Miles"],
+];
+
+export function Header({ units, onUnits, onRestart }: Props) {
+  return (
+    <header className="rk-header" data-screen={onRestart ? "results" : "start"}>
+      {onRestart ? (
+        <>
+          <button type="button" className="rk-header__name" aria-label="routekeeper, new comparison" onClick={onRestart}>
+            routekeeper
+          </button>
+          <button type="button" className="rk-header__link rk-wide" onClick={onRestart}>
+            New comparison
+          </button>
+        </>
+      ) : (
+        <span className="rk-header__name">routekeeper</span>
+      )}
+      <div className="rk-units" role="group" aria-label="Units">
+        {NAMES.map(([unit, name]) => (
+          <button key={unit} type="button" aria-label={`${unit}, ${name}`} aria-pressed={units === unit} onClick={() => onUnits(unit)}>
+            {unit}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
+}
