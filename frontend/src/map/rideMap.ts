@@ -1,7 +1,7 @@
 /** The live map: MapLibre objects behind a small interface, so React stays out of the way. */
 import { Map as LibreMap, Marker, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import type { LatLon } from "../api/types";
-import type { Bounds } from "../lib/geo";
+import { metresBetween, type Bounds } from "../lib/geo";
 import type { Units } from "../lib/units";
 import { controlFeatures, controlMarks, distanceFeatures, linesFeature, type MapBase, type MapDrawing } from "./mapData";
 import { ARROW_PIXEL_RATIO, arrowImages, arrowLayers } from "./arrows";
@@ -10,6 +10,7 @@ import { spreadOffsets } from "./spread";
 
 const MAX_ZOOM = 16;
 const MARK_GAP_PX = 36;
+const CLICK_REACH_PX = 24;
 
 export interface RideMapState {
   drawing: MapDrawing;
@@ -22,12 +23,16 @@ export interface RideMapState {
   markLabels: Record<number, string>;
   label: string;
   units: Units;
+  /** The next click says where something goes. */
+  placing?: boolean;
 }
 
 export interface RideMapEvents {
   onSelect: (n: number) => void;
   /** The user dragged or zoomed the map away from what was shown. */
   onMoved: () => void;
+  /** A click while placing, and how many metres off a finger or mouse can be. */
+  onPlace: (at: LatLon, reach_m: number) => void;
   onBackground: (ok: boolean) => void;
 }
 
@@ -105,6 +110,13 @@ export class RideMap {
       this.userMoved = true;
       this.events.onMoved();
     });
+    this.map.on("click", ({ lngLat, point, originalEvent }) => {
+      const onMark = originalEvent.target instanceof Element && originalEvent.target.closest(".rk-number-mark");
+      if (!this.state.placing || onMark) return;
+      const beside = this.map.unproject([point.x + CLICK_REACH_PX, point.y]);
+      const at: LatLon = [lngLat.lat, lngLat.lng];
+      this.events.onPlace(at, metresBetween(at, [beside.lat, beside.lng]));
+    });
     this.map.on("move", () => this.placeNumbers());
     this.map.on("resize", () => {
       // Behind another screen the map has no size, and nothing to fit.
@@ -118,6 +130,7 @@ export class RideMap {
   update(state: RideMapState): void {
     this.state = state;
     this.map.getCanvas().setAttribute("aria-label", state.label);
+    this.map.getCanvas().style.cursor = state.placing ? "crosshair" : "";
     this.draw();
     this.drawDistances();
     if (state.spot) this.spot.setLngLat([state.spot[1], state.spot[0]]).addTo(this.map);

@@ -2,7 +2,8 @@
 import { VectorTile, type VectorTileLayer } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import type { LatLon } from "../api/types";
-import type { Road, RoadMap, RoadName } from "./follow";
+import type { MappedRoad, Rail } from "./crossings";
+import type { RoadName } from "./follow";
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const ZOOM = 14;
@@ -30,6 +31,12 @@ export function tilesAlong(line: LatLon[], margin = 0.02): string[] {
   return [...found];
 }
 
+export interface TileMap {
+  roads: MappedRoad[];
+  names: RoadName[];
+  rails: Rail[];
+}
+
 const RIDEABLE = new Set(["trunk", "primary", "secondary", "tertiary", "minor", "service", "track", "path", "busway", "raceway"]);
 const ON_FOOT = new Set(["footway", "steps", "corridor", "platform", "pedestrian"]);
 
@@ -53,20 +60,23 @@ function nameOf(p: Record<string, unknown>): string | null {
   return p.network === "us-highway" ? `US ${ref}` : p.network === "us-state" ? `State Highway ${ref}` : null;
 }
 
-export function readTile(data: ArrayBuffer, x: number, y: number): RoadMap {
+export function readTile(data: ArrayBuffer, x: number, y: number): TileMap {
   const { layers } = new VectorTile(new Pbf(new Uint8Array(data)));
-  const roads: Road[] = [];
+  const roads: MappedRoad[] = [];
+  const rails: Rail[] = [];
   const names: RoadName[] = [];
   linesOf(layers.transportation, x, y, (p, points) => {
+    const apart = p.brunnel === "bridge" || p.brunnel === "tunnel";
+    if (p.class === "rail" || p.class === "transit") rails.push({ points, apart });
     if (!RIDEABLE.has(String(p.class)) || p.bicycle === "no") return;
     const oneway = Number(p.oneway);
-    roads.push({ points, oneway: oneway === 1 || oneway === -1 ? oneway : 0, foot: ON_FOOT.has(String(p.subclass)) && p.bicycle !== "yes" });
+    roads.push({ points, oneway: oneway === 1 || oneway === -1 ? oneway : 0, foot: ON_FOOT.has(String(p.subclass)) && p.bicycle !== "yes", apart });
   });
   linesOf(layers.transportation_name, x, y, (p, points) => {
     const name = nameOf(p);
     if (name && RIDEABLE.has(String(p.class))) names.push({ points, name });
   });
-  return { roads, names };
+  return { roads, names, rails };
 }
 
 async function get(url: string): Promise<Response> {
@@ -87,20 +97,20 @@ function remember<T>(store: Map<string, Promise<T>>, key: string, load: () => Pr
 }
 
 const address = new Map<string, Promise<string>>();
-const tiles = new Map<string, Promise<RoadMap>>();
+const tiles = new Map<string, Promise<TileMap>>();
 
-async function loadTile(key: string): Promise<RoadMap> {
+async function loadTile(key: string): Promise<TileMap> {
   const url = await remember(address, "", async () => ((await (await get(TILES)).json()) as { tiles: string[] }).tiles[0]);
   const [x, y] = key.split("/").map(Number);
   const response = await get(url.replace("{z}", String(ZOOM)).replace("{x}", String(x)).replace("{y}", String(y)));
   return readTile(await response.arrayBuffer(), x, y);
 }
 
-/** Every road near a line. */
-export async function roadsNear(line: LatLon[]): Promise<RoadMap> {
+/** Every road and railway near a line. */
+export async function roadsNear(line: LatLon[], most = MOST_TILES): Promise<TileMap> {
   const wanted = tilesAlong(line);
-  if (wanted.length > MOST_TILES) throw new Error("too long to look up");
-  const found: RoadMap[] = [];
+  if (wanted.length > most) throw new Error("too long to look up");
+  const found: TileMap[] = [];
   const queue = [...wanted];
   const work = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
@@ -109,5 +119,5 @@ export async function roadsNear(line: LatLon[]): Promise<RoadMap> {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  return { roads: found.flatMap((t) => t.roads), names: found.flatMap((t) => t.names) };
+  return { roads: found.flatMap((t) => t.roads), names: found.flatMap((t) => t.names), rails: found.flatMap((t) => t.rails) };
 }

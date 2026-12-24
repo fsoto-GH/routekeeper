@@ -91,12 +91,18 @@ export function placesAlong(line: LatLon[], length: number, every: number): LatL
 
 export const lineLength = (line: LatLon[]) => line.slice(1).reduce((sum, p, i) => sum + metresBetween(line[i], p), 0);
 
-/** Cuts pieces out of a line by metres along it, going by a length that comes from the server. */
-function cutter(line: LatLon[], length: number): (from: number, to: number) => LatLon[] {
+/** How far along the line each point is, going by a length that comes from the server. */
+export function distancesOn(line: LatLon[], length: number): number[] {
   const steps = line.slice(1).map((p, i) => metresBetween(line[i], p));
   const scale = length / steps.reduce((a, b) => a + b, 0);
   const along = [0];
   for (const step of steps) along.push(along[along.length - 1] + step * scale);
+  return along;
+}
+
+/** Cuts pieces out of a line by metres along it. */
+function cutter(line: LatLon[], length: number): (from: number, to: number) => LatLon[] {
+  const along = distancesOn(line, length);
   const at = (m: number): LatLon => {
     const found = along.findIndex((d) => d >= m);
     const i = found < 0 ? along.length - 1 : Math.max(1, found);

@@ -92,6 +92,7 @@ interface Changes {          // worked out from the two routes as they are now; 
     line: LatLon[]; original_line: LatLon[];
     near: { name: string; offset_m: number };
   }[];
+  cues: CueNote[];           // every cue of the copy
   new_cues: CueNote[];       // not on the original. Ours say "(check road name)" where the map gave no clear name, until someone adds it
   edited_cues: (CueNote & { was: string })[];  // same place, other text or type
   check_cues: CueNote[];     // unchanged cues right where a change starts or ends; they may be wrong now
@@ -105,8 +106,12 @@ interface CuesRequest {
   copy: string;              // route id
   original: string;          // as for GET /api/changes; empty when the copy names it
   attempt: string;           // as in CopyRequest
-  cues: ({ id: string; action: 'edit'; text: string; type: string } | { id: string; action: 'remove' })[];
-  // type is the arrow: the seven turns, Generic, or the type the cue already has
+  cues: (
+    | { action: 'edit'; id: string; text: string; type: string }
+    | { action: 'remove'; id: string }
+    | { action: 'add'; at_m: number; lat: number; lon: number; text: string; type: string }  // 409 when that place is not on the line any more
+  )[];
+  // type: the seven turns, Generic, Danger, Food, or the type the cue already has
 }
 ```
 

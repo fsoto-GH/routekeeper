@@ -149,6 +149,8 @@ export interface Changes {
   /** The original has cues and the copy has none. */
   no_cues: boolean;
   sections: Section[];
+  /** Every cue of the copy. */
+  cues: CueNote[];
   new_cues: CueNote[];
   edited_cues: (CueNote & { was: string })[];
   check_cues: CueNote[];
@@ -157,7 +159,7 @@ export interface Changes {
   lost_controls: { text: string; lat: number; lon: number }[];
 }
 
-export type CueEdit = { id: string; action: "edit"; text: string; type: string } | { id: string; action: "remove" };
+export type CueEdit = { id: string; action: "edit"; text: string; type: string } | { id: string; action: "remove" } | ({ action: "add" } & Omit<CueNote, "id">);
 
 export interface CuesRequest {
   copy: string;

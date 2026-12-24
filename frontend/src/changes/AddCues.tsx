@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { CueNote, LatLon, RouteSummary } from "../api/types";
+import { isAdded, type AddedCue, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
+import { placeAt } from "../lib/onRoute";
+import { distance, PER_UNIT, type Units } from "../lib/units";
+import { missingCrossings, type RailCue } from "../lib/railCues";
+import { useCrossings } from "../roads/useCrossings";
+import { CueForm, CueSymbol } from "./CueForm";
+
+/** The place of a new cue while it is being added. `passes` has more than one entry where the route comes by again. */
+export interface Placing {
+  m: number | null;
+  passes: number[];
+  /** The map was clicked too far from the route. */
+  missed?: boolean;
+}
+
+interface Props {
+  copy: RouteSummary;
+  cues: CueNote[];
+  drafts: CueDrafts;
+  locked: boolean;
+  units: Units;
+  /** The key of the row that the map shows. */
+  shown: string | null;
+  onShow: (key: string, at: LatLon) => void;
+  onDrafts: (changes: [id: string, draft: CueDraft | null][]) => void;
+  /** Null when no cue is being placed. */
+  placing: Placing | null;
+  /** `look` moves the map there. */
+  onPlacing: (placing: Placing | null, look?: boolean) => void;
+}
+
+/** New cues: at railroad crossings that have none, or anywhere on the route. */
+export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDrafts, placing, onPlacing }: Props) {
+  const { search, find } = useCrossings(copy);
+  const added = Object.entries(drafts).filter((e): e is [string, AddedCue] => isAdded(e[1])).sort((a, b) => a[1].at_m - b[1].at_m);
+  const all = Array.isArray(search) ? search : [];
+  const missing = missingCrossings(all, cues, drafts);
+  const where = (m: number) => `${distance(m, units)} ${units}`;
+  const addRails = (rails: RailCue[]) => onDrafts(rails.map(({ id, ...cue }) => [id, { do: "add", ...cue }]));
+
+  return (
+    <>
+      <div className="rk-checklist">
+        <div className="rk-checklist__title">
+          <h3>Railroad crossings</h3>
+          {missing.length > 0 && <span className="rk-checklist__count">{missing.length}</span>}
+        </div>
+        <p className="rk-dim" role="status">{railText(search, all.length, missing.length, copy.length_m)}</p>
+        {missing.length > 0 && (
+          <ul>
+            {missing.map((c) => (
+              <Row key={c.id} cue={c} place={where(c.at_m)} shown={shown === c.id} onShow={() => onShow(c.id, [c.lat, c.lon])}>
+                <button type="button" className="rk-btn rk-cue__add" aria-label={`Add: ${where(c.at_m)} ${c.text}`} disabled={locked} onClick={() => addRails([c])}>Add</button>
+              </Row>
+            ))}
+          </ul>
+        )}
+        {(!Array.isArray(search) || missing.length > 1) && (
+          <div className="rk-checklist__foot">
+            {Array.isArray(search) ? (
+              <button type="button" className="rk-btn" disabled={locked} onClick={() => addRails(missing)}>Add all {missing.length}</button>
+            ) : (
+              <button type="button" className={`rk-btn${search === "busy" ? " rk-btn--busy" : ""}`} aria-disabled={search === "busy" || undefined} onClick={() => search !== "busy" && find()}>
+                {search === "busy" ? "Looking..." : search === "failed" ? "Try again" : "Find railroad crossings"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="rk-checklist">
+        <div className="rk-checklist__title">
+          <h3>Your own cues</h3>
+          {added.length > 0 && <span className="rk-checklist__count">{added.length}</span>}
+        </div>
+        <p className="rk-dim">{added.length ? "They are added to the copy when you save." : "Add one anywhere on the route, for example for a hazard."}</p>
+        {added.length > 0 && (
+          <ul>
+            {added.map(([id, cue]) => (
+              <AddedRow key={id} cue={cue} place={where(cue.at_m)} shown={shown === id} locked={locked} onShow={() => onShow(id, [cue.lat, cue.lon])} onDraft={(d) => onDrafts([[id, d]])} />
+            ))}
+          </ul>
+        )}
+        {placing ? (
+          <NewCueForm
+            copy={copy}
+            units={units}
+            placing={placing}
+            onPlacing={onPlacing}
+            onDone={(cue) => {
+              onPlacing(null);
+              onDrafts([[newId(drafts), cue]]);
+            }}
+          />
+        ) : (
+          <div className="rk-checklist__foot">
+            <button type="button" className="rk-btn" disabled={locked} onClick={() => onPlacing({ m: null, passes: [] })}>Add a cue</button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function newId(drafts: CueDrafts): string {
+  let n = 1;
+  while (drafts[`new-${n}`]) n++;
+  return `new-${n}`;
+}
+
+const MB_PER_M = 9 / 400_000; // measured on a 400 km route
+
+function railText(search: unknown, all: number, missing: number, length_m: number): string {
+  if (search === "busy") return "Reading the map along the whole route...";
+  if (search === "failed") return "The map could not be read.";
+  if (!Array.isArray(search)) return `Finds where the map has tracks across the route, and lists the places without a cue. This loads about ${Math.ceil(length_m * MB_PER_M)} MB.`;
+  if (!all) return "The map has no tracks that the route crosses at road level.";
+  const have = all - missing;
+  if (!missing) return all === 1 ? "The one crossing on the map has a cue." : `All ${all} crossings on the map have a cue.`;
+  return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them.`;
+}
+
+interface RowProps {
+  cue: { text: string; type: string };
+  place: string;
+  shown: boolean;
+  note?: string;
+  onShow: () => void;
+  children: ReactNode;
+}
+
+function Row({ cue, place, shown, note, onShow, children }: RowProps) {
+  return (
+    <li data-shown={shown || undefined}>
+      <button type="button" className="rk-cue__head" aria-pressed={shown} data-place onClick={onShow}>
+        <span className="rk-figure">{place}</span>
+        <CueSymbol type={cue.type} />
+        <span>
+          <span className="rk-cue__text">{cue.text}</span>
+          {note && <small className="rk-cue__draft"> {note}</small>}
+        </span>
+      </button>
+      {children}
+    </li>
+  );
+}
+
+interface AddedRowProps {
+  cue: AddedCue;
+  place: string;
+  shown: boolean;
+  locked: boolean;
+  onShow: () => void;
+  onDraft: (draft: CueDraft | null) => void;
+}
+
+function AddedRow({ cue, place, shown, locked, onShow, onDraft }: AddedRowProps) {
+  const [editing, setEditing] = useState(false);
+  const name = `${place} ${cue.text}`;
+  return (
+    <Row cue={cue} place={place} shown={shown} note="New, not saved yet" onShow={onShow}>
+      {editing ? (
+        <CueForm
+          text={cue.text}
+          type={cue.type}
+          label={`Edit ${name}`}
+          onCancel={() => setEditing(false)}
+          onDone={(text, type) => {
+            setEditing(false);
+            onDraft({ ...cue, text, type });
+          }}
+        />
+      ) : (
+        <div className="rk-cue__body rk-cue__actions">
+          <button type="button" className="rk-btn" aria-label={`Edit: ${name}`} disabled={locked} onClick={() => setEditing(true)}>Edit</button>
+          <button type="button" className="rk-btn" aria-label={`Remove: ${name}`} disabled={locked} onClick={() => onDraft(null)}>Remove</button>
+        </div>
+      )}
+    </Row>
+  );
+}
+
+interface NewProps {
+  copy: RouteSummary;
+  units: Units;
+  placing: Placing;
+  onPlacing: (placing: Placing | null, look?: boolean) => void;
+  onDone: (cue: AddedCue) => void;
+}
+
+function NewCueForm({ copy, units, placing, onPlacing, onDone }: NewProps) {
+  const { m, passes, missed } = placing;
+  const [typed, setTyped] = useState("");
+  const intro = useRef<HTMLParagraphElement>(null);
+  useEffect(() => intro.current?.focus(), []);
+  const metres = (text: string) => (text.trim() ? Number(text.replace(",", ".")) * PER_UNIT[units] : NaN);
+  // Follows a click on the map, but leaves alone what was typed.
+  useEffect(() => {
+    if (m !== null) setTyped((t) => (Math.abs(Number(t.replace(",", ".")) * PER_UNIT[units] - m) < 1 ? t : (m / PER_UNIT[units]).toFixed(2)));
+  }, [m, units]);
+  const look = () => m !== null && !passes.length && onPlacing(placing, true);
+  const type = (text: string) => {
+    setTyped(text);
+    const at = metres(text);
+    onPlacing({ m: at >= 0 && at <= copy.length_m ? at : null, passes: [] });
+  };
+  const wrong = typed.trim() !== "" && m === null && !missed;
+  return (
+    <CueForm
+      text=""
+      type="Danger"
+      label="Add a cue"
+      done="Add"
+      blocked={m === null}
+      onCancel={() => onPlacing(null)}
+      onDone={(text, kind) => {
+        if (m === null) return;
+        const [lat, lon] = placeAt(copy.track, copy.length_m, m);
+        onDone({ do: "add", at_m: Math.round(m * 10) / 10, lat, lon, text, type: kind });
+      }}
+    >
+      <p ref={intro} tabIndex={-1}>Click the route on the map, or type the distance.</p>
+      <label className="rk-field">
+        Where ({units})
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={typed}
+          aria-invalid={wrong}
+          aria-describedby="new-cue-problem"
+          onChange={(e) => type(e.target.value)}
+          onBlur={look}
+          onKeyDown={(e) => e.key === "Enter" && look()}
+        />
+      </label>
+      <p id="new-cue-problem" role="alert" className="rk-note rk-problem">{missed ? "That is not on the route. Click closer to the line." : wrong && `Type a distance from 0 to ${distance(copy.length_m, units)}.`}</p>
+      {passes.length > 1 && (
+        <fieldset className="rk-passes">
+          <legend>The route comes by here {passes.length} times. Pick the one that needs the cue.</legend>
+          <div className="rk-cue__actions">
+            {passes.map((at) => (
+              <button key={at} type="button" className="rk-btn" aria-pressed={at === m} onClick={() => onPlacing({ m: at, passes })}>{distance(at, units)} {units}</button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </CueForm>
+  );
+}

@@ -8,8 +8,8 @@ export interface CheckItem {
   /** What the cue said before. */
   was?: string;
   place?: string;
-  /** The way a turn goes, in degrees clockwise from straight on. Missing for anything that is not a turn. */
-  turn?: number;
+  /** What kind of cue it is, such as "Left" or "Danger". */
+  type?: string;
   /** What the map calls the road, for a turn without a name. */
   hint?: string;
   /** Given when it can be changed on the copy. */
@@ -33,6 +33,7 @@ const TURNS: Record<string, number> = {
   Straight: 0, "Slight Right": 45, Right: 90, "Sharp Right": 135, "Slight Left": -45, Left: -90, "Sharp Left": -135,
 };
 
+/** The way a turn goes, in degrees clockwise from straight on. Undefined for anything that is not a turn. */
 export const turnOf = (type: string): number | undefined => TURNS[type];
 
 const PHRASES: Record<string, string> = {
@@ -40,10 +41,10 @@ const PHRASES: Record<string, string> = {
   "Slight Left": "Slight left", Left: "Turn left", "Sharp Left": "Turn sharp left",
 };
 
-/** The arrows to choose from. A cue with another kind, such as Food, can keep it. */
-export function arrowsFor(type: string): [value: string, label: string][] {
+/** The symbols to choose from. A cue with another kind, such as Control, can keep it. */
+export function symbolsFor(type: string): [value: string, label: string][] {
   const arrows = Object.keys(TURNS).map((t): [string, string] => [t, t[0] + t.slice(1).toLowerCase()]);
-  const all: [string, string][] = [...arrows, ["Generic", "No arrow"]];
+  const all: [string, string][] = [...arrows, ["Danger", "Warning"], ["Food", "Food"], ["Generic", "Note"]];
   return all.some(([t]) => t === type) ? all : [[type, type], ...all];
 }
 
@@ -64,7 +65,7 @@ function notes(list: string, cues: (CueNote & { was?: string })[], units: Units,
     text: c.text.replace(NO_NAME, ""),
     was: c.was,
     place: `${distance(c.at_m, units)} ${units}`,
-    turn: TURNS[c.type],
+    type: c.type,
     hint: needsName(c) ? hints[c.at_m] : undefined,
     cue: canEdit ? { id: c.id, text: c.text, type: c.type } : undefined,
     suggestion: needsName(c) && hints[c.at_m] && PHRASES[c.type] ? `${PHRASES[c.type]} onto ${hints[c.at_m]}` : undefined,
@@ -74,6 +75,7 @@ function notes(list: string, cues: (CueNote & { was?: string })[], units: Units,
 
 function namesHint(cues: CueNote[]): string {
   const left = cues.filter(needsName).length;
+  if (!cues.some((c) => c.type in TURNS || needsName(c))) return "";
   if (!left) return FROM_MAP;
   if (left === cues.length) return "Add the road names.";
   return `${left} still need${left === 1 ? "s" : ""} a road name. ${FROM_MAP}`;
@@ -82,7 +84,7 @@ function namesHint(cues: CueNote[]): string {
 /** What the organizer has to look at on the copy. Only the lists that have something in them. */
 export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<number, string>>): CheckList[] {
   const pick = c.editable ? " Pick a cue to edit or remove it." : "";
-  return [
+  const lists: CheckList[] = [
     {
       title: "Missing controls",
       hint: "They are no longer on the cue sheet. If riders need them, add them on RideWithGPS.",
@@ -90,7 +92,7 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       todo: null,
       items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),
     },
-    { title: "New turns", hint: namesHint(c.new_cues) + (c.editable ? " Tick a turn once you have checked it, or pick it to edit or remove it." : ""), open: true, todo: c.editable ? "tick" : null, items: notes("new", c.new_cues, units, c.editable, hints) },
+    { title: "New cues", hint: `${namesHint(c.new_cues)}${c.editable ? " Tick a cue once you have checked it, or pick it to edit or remove it." : ""}`.trim(), open: true, todo: c.editable ? "tick" : null, items: notes("new", c.new_cues, units, c.editable, hints) },
     {
       title: "May be wrong now",
       hint: "These are still in your copy. The route changes here, so check that they still fit.",
@@ -106,5 +108,6 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       todo: null,
       items: notes("removed", c.removed_cues, units, false),
     },
-  ].filter((list) => list.items.length > 0);
+  ];
+  return lists.filter((list) => list.items.length > 0);
 }

@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from "react";
+import type { LatLon } from "../api/types";
 import type { Units } from "../lib/units";
 import { importMap } from "./importMap";
 import type { MapBase } from "./mapData";
@@ -37,6 +38,7 @@ interface Props extends RideMapState {
   /** Changes whenever the map should go back to what is selected. */
   viewKey: number;
   onSelect: (n: number) => void;
+  onPlace?: (at: LatLon, reach_m: number) => void;
   onShowWhole: () => void;
 }
 

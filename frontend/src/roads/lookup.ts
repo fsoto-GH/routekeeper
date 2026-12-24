@@ -1,10 +1,12 @@
 /** Looks things up on the road map. Fetched on demand, because it brings in the tile reader. */
 import type { Difference, LatLon, RouteSummary } from "../api/types";
 import { stretchOf } from "../lib/geo";
+import { findCrossings, type Crossing } from "./crossings";
 import { followRoads, nameAfter, type Followed } from "./follow";
 import { roadsNear } from "./tiles";
 
 const AROUND_M = 150;
+const WHOLE_ROUTE_TILES = 1500; // about 2500 km
 
 type OnRoute = Pick<RouteSummary, "track" | "length_m">;
 
@@ -24,4 +26,10 @@ export async function roadAfterTurn({ track, length_m }: OnRoute, at_m: number):
   const line = stretchOf(track, length_m, from, Math.min(length_m, at_m + AROUND_M));
   const followed = followRoads(line, [], [], await roadsNear(line));
   return followed && nameAfter(followed.names, at_m - from);
+}
+
+/** Where the whole route crosses railroad tracks. */
+export async function crossingsOn({ track, length_m }: OnRoute): Promise<Crossing[]> {
+  const { rails, roads } = await roadsNear(track, WHOLE_ROUTE_TILES);
+  return findCrossings(track, length_m, rails, roads);
 }

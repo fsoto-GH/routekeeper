@@ -36,7 +36,7 @@ from ..rwgps import BASE, RwgpsClient, RwgpsError
 from .changes import changes, original_of
 from .config import Settings
 from .copy import Change, RouteChanged, draft_copy, send_copy
-from .edits import Edit, save_cues
+from .edits import Edit, NewCue, save_cues
 from .limits import BodyLimit, Once, RateLimiter
 from .present import route_summary
 from .session import Sessions
@@ -86,18 +86,32 @@ class CopyIn(BaseModel):
     changes: list[ChangeIn] = Field(min_length=1, max_length=500)
 
 
-class CueIn(BaseModel):
+class RemoveIn(BaseModel):
+    action: Literal["remove"]
     id: str = Field(max_length=40)
-    action: Literal["edit", "remove"]
-    text: str = Field(default="", max_length=500)
-    type: str = Field(default="", max_length=40)
+
+
+class EditIn(BaseModel):
+    action: Literal["edit"]
+    id: str = Field(max_length=40)
+    text: str = Field(max_length=500)
+    type: str = Field(max_length=40)
+
+
+class AddIn(BaseModel):
+    action: Literal["add"]
+    at_m: float = Field(ge=0, le=1e8, allow_inf_nan=False)
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+    text: str = Field(max_length=500)
+    type: str = Field(max_length=40)
 
 
 class CuesIn(BaseModel):
     copy_id: str = Field(alias="copy", pattern=r"^[0-9]{1,12}$")
     original: str = Field(default="", max_length=200)
     attempt: str = Field(pattern=r"^[0-9a-f]{32}$")
-    cues: list[CueIn] = Field(min_length=1, max_length=1000)
+    cues: list[Annotated[RemoveIn | EditIn | AddIn, Field(discriminator="action")]] = Field(min_length=1, max_length=1000)
 
 
 class RouteCache:
@@ -505,8 +519,10 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
             wanted = CuesIn.model_validate_json(body)
         except ValidationError:
             raise HTTPException(400, "That request is not valid.")
-        edits = [Edit(c.id, None if c.action == "remove" else _one_line(c.text), c.type) for c in wanted.cues]
-        if any(e.text == "" for e in edits):
+        edits = [Edit(c.id) if c.action == "remove" else Edit(c.id, _one_line(c.text), c.type)
+                 for c in wanted.cues if c.action != "add"]
+        new = [NewCue(c.at_m, c.lat, c.lon, _one_line(c.text), c.type) for c in wanted.cues if c.action == "add"]
+        if any(e.text == "" for e in (*edits, *new)):
             raise HTTPException(400, "A cue needs a text.")
         attempt = attempt_of(session, body)
         if not attempts.known(attempt):
@@ -514,7 +530,7 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
 
         def save() -> None:
             with client(session) as c:
-                save_cues(c, wanted.copy_id, edits)
+                save_cues(c, wanted.copy_id, edits, new)
         try:
             await attempts.run(attempt, lambda: anyio.to_thread.run_sync(save))
         except RouteChanged as e:

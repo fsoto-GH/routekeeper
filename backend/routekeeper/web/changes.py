@@ -142,6 +142,7 @@ def changes(original: dict, original_id: str, copy: dict, copy_id: str) -> dict:
         "visibility": copy.get("visibility") if copy.get("visibility") in ("public", "private") else None,
         "editable": original_of(copy) not in (None, copy_id),  # see edits.py
         "sections": [section(n, s) for n, s in enumerate(diff.sections, 1)],
+        "cues": now,
         "new_cues": [c for j, c in enumerate(now) if j not in kept],
         "edited_cues": [{**now[j], "was": kept[j]["text"]} for j in sorted(reworded)],
         "check_cues": [c for j, c in enumerate(now)

@@ -4,12 +4,14 @@ import type { Changes, LatLon, Section, Visibility } from "../api/types";
 import { checkLists } from "../lib/checks";
 import type { CopyRef } from "../lib/copyAddress";
 import { boundsOf } from "../lib/geo";
+import { passesOf, placeAt } from "../lib/onRoute";
 import { change, lengthText, type Units } from "../lib/units";
 import { placeText, sectionText, spanText } from "../lib/wording";
 import { aroundPlace, changesDrawing, type MapBase } from "../map/mapData";
 import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import { useNameHints } from "../roads/useNameHints";
+import { AddCues, type Placing } from "./AddCues";
 import { CueCard } from "./CueCard";
 import { NotAsAsked, Title } from "./parts";
 import { useCueEdits } from "./useCueEdits";
@@ -30,12 +32,16 @@ interface Props {
 }
 
 /** By number and key, because reading the copy again makes new objects. */
-type Shown = { section: number } | { item: string } | null;
+type Shown = { section: number } | { item: string } | { place: string; at: LatLon } | null;
+
+/** The place of the cue that is being added, as something the map shows. */
+const PLACING = "placing";
 
 export function ChangesView({ copyRef, changes, onChanges, made, failed, units, busy, problem, onReload, back }: Props) {
   const { copy, original, sections } = changes;
   const [shown, setShown] = useState<Shown>(null);
   const [viewKey, setViewKey] = useState(0);
+  const [placing, setPlacing] = useState<Placing | null>(null);
   const edits = useCueEdits(copyRef, changes, onChanges, onReload);
   const hints = useNameHints(copy, changes.new_cues);
   const lists = useMemo(() => checkLists(changes, units, hints), [changes, units, hints]);
@@ -43,15 +49,28 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
   const drawing = useMemo(() => changesDrawing(copy, sections), [copy, sections]);
   const section = (shown && "section" in shown && sections.find((s) => s.n === shown.section)) || null;
   const item = (shown && "item" in shown && lists.flatMap((l) => l.items).find((i) => i.key === shown.item)) || null;
-  const spot: LatLon | null = item?.at ?? null;
+  const looked: LatLon | null = item?.at ?? (shown && "place" in shown ? shown.at : null);
+  const at_m = placing?.m ?? null;
+  const placed = useMemo(() => (at_m === null ? null : placeAt(copy.track, copy.length_m, at_m)), [copy, at_m]);
+  const spot = placed ?? looked;
   const view = useMemo(() => {
-    if (spot) return aroundPlace(spot);
+    if (looked) return aroundPlace(looked);
     return section ? boundsOf(section.line, section.original_line) : boundsOf(copy.track, original.track);
-  }, [spot, section, copy, original]);
+  }, [looked, section, copy, original]);
 
   const show = (next: Shown) => {
     setShown(next);
     setViewKey((k) => k + 1);
+  };
+  const place = (next: Placing | null, look = false) => {
+    setPlacing(next);
+    if (look && next?.m != null) show({ place: PLACING, at: placeAt(copy.track, copy.length_m, next.m) });
+    else if (!next && shown && "place" in shown && shown.place === PLACING) setShown(null);
+  };
+  // The map stays where it is: the visitor is looking at the place already.
+  const placeOnMap = (at: LatLon, reach_m: number) => {
+    const passes = passesOf(copy.track, copy.length_m, at, reach_m);
+    setPlacing((now) => (passes.length ? { m: passes[0], passes } : { m: null, passes: [], ...now, missed: true }));
   };
   const legend: LegendItem[] = [["route", "Same as the original"]];
   if (sections.length) legend.push(["use", "New in the copy"], ["removed", "Only on the original"]);
@@ -102,6 +121,23 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
               {!changes.editable && <p className="rk-dim">Cues can only be edited here on a copy that routekeeper made.</p>}
             </section>
           )}
+          {changes.editable && !changes.no_cues && (
+            <section aria-labelledby="add-title">
+              <h2 id="add-title">Add cues</h2>
+              <AddCues
+                copy={copy}
+                cues={changes.cues}
+                drafts={edits.drafts}
+                locked={edits.saving}
+                units={units}
+                shown={shown && "place" in shown ? shown.place : null}
+                onShow={(place, at) => show({ place, at })}
+                onDrafts={edits.setAll}
+                placing={placing}
+                onPlacing={place}
+              />
+            </section>
+          )}
         </div>
         <div className="rk-side__action">
           <div className="rk-copy__buttons">
@@ -133,10 +169,12 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
         view={view}
         spot={spot}
         markLabels={Object.fromEntries(sections.map((s) => [s.n, `Change ${s.n}: ${spanText(s, units)}`]))}
-        label={section ? `Map of change ${section.n}` : item ? `Map of ${[item.place, item.text].filter(Boolean).join(" ")}` : "Map of the whole copy"}
+        label={section ? `Map of change ${section.n}` : item ? `Map of ${[item.place, item.text].filter(Boolean).join(" ")}` : spot ? "Map of a place on the copy" : "Map of the whole copy"}
         units={units}
         viewKey={viewKey}
+        placing={placing !== null && !edits.saving}
         onSelect={(n) => show({ section: n })}
+        onPlace={placeOnMap}
         onShowWhole={() => show(null)}
       />
     </main>

@@ -47,6 +47,9 @@
   text-align: center;
 }
 .rk-checklist > p { padding: 0 14px 8px; font-size: var(--rk-text-sm); }
+.rk-checklist__title { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+.rk-checklist__foot { padding: 4px 14px 14px; }
+.rk-checklist > ul + .rk-checklist__foot, .rk-checklist > .rk-cue__form { padding-top: 14px; border-top: 1px solid var(--rk-border); }
 .rk-checklist li {
   --text-at: 112px; /* where the text of a cue starts: 14 + 58 + 10 + 20 + 10 */
   display: grid;
@@ -75,11 +78,18 @@
 .rk-checklist .rk-cue__draft { color: var(--rk-map-pending); }
 .rk-checklist li[data-draft='remove'] .rk-cue__text { color: var(--rk-text-2); text-decoration: line-through; }
 .rk-cue__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rk-cue__body { grid-column: 1 / -1; padding: 2px 14px 14px var(--text-at); }
+.rk-cue__body { grid-column: 1 / -1; padding: 2px 14px 14px var(--text-at, 14px); }
 .rk-cue__actions .rk-btn { flex: 1 1 60px; max-width: 140px; padding: 0 4px; font-size: var(--rk-text-sm); }
 .rk-cue__actions .rk-btn[aria-pressed='true'] { border-color: var(--rk-text-muted); background: var(--rk-kept-bg); }
+.rk-cue__add { align-self: center; margin-right: 14px; padding: 0 14px; font-size: var(--rk-text-sm); }
 .rk-cue__form { display: flex; flex-direction: column; gap: 10px; }
+.rk-cue__form p { font-size: var(--rk-text-sm); }
+.rk-cue__form p:focus { outline: none; }
+.rk-cue__form .rk-problem:empty { display: none; }
+.rk-passes { margin: 0; padding: 0; border: 0; font-size: var(--rk-text-sm); }
+.rk-passes legend { padding: 0 0 6px; }
 .rk-turn { width: 20px; height: 20px; align-self: start; margin-top: 3px; fill: none; stroke: var(--rk-link); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rk-turn[data-type='Danger'] { stroke: var(--rk-map-pending); }
 .rk-turn circle { fill: var(--rk-text-muted); stroke: none; }
 
 /* ── Before there is anything to show ── */

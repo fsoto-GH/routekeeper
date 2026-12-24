@@ -3,10 +3,14 @@ import copy as copying
 import json
 
 import httpx
+import numpy as np
 import pytest
 
+from routekeeper.geo.splice import track_along
+from routekeeper.web.edits import NewCue, placed
+
 from test_changes import copied, look, texts  # noqa: F401
-from test_copy import Account, no_waiting, request_for, visitor  # noqa: F401
+from test_copy import Account, at, no_waiting, request_for, visitor  # noqa: F401
 
 
 def save(c, cues, **more):
@@ -139,9 +143,45 @@ def test_saved_but_not_readable_again_is_still_saved():
     assert "Turn left onto Oak St" in [x["n"] for x in account.new["course_points"]]
 
 
+def add(account, at_m, text="Railroad tracks", type_="Danger", off=0.0):
+    along = track_along(account.new["track_points"])
+    lat, lon = (float(np.interp(at_m, along, [p[k] for p in account.new["track_points"]])) for k in ("y", "x"))
+    return {"action": "add", "at_m": at_m, "lat": lat + off, "lon": lon, "text": text, "type": type_}
+
+
+def test_a_new_cue_goes_where_it_was_placed(copied):
+    c, account = copied
+    before = copying.deepcopy(account.new["course_points"])
+    r = save(c, [add(account, 2503), remove(look(c)["new_cues"][0])])
+    assert r.status_code == 200, r.text
+    now = r.json()["changes"]
+    cue, = [x for x in now["new_cues"] if x["text"] == "Railroad tracks"]
+    assert cue["type"] == "Danger" and abs(cue["at_m"] - 2503) <= 15 and cue in now["cues"]
+    after = account.new["course_points"]
+    assert len(after) == len(before) and [x["i"] for x in after] == sorted(x["i"] for x in after)
+
+
+def test_between_far_points_a_new_cue_comes_early():
+    track = [{"x": p[1], "y": p[0]} for p in (at(0, 0), at(300, 0), at(600, 0))]
+    lat, lon = at(560, 0)
+    assert placed(track, [NewCue(560, lat, lon, "Tracks", "Danger")])[0]["i"] == 1
+    lat, lon = at(590, 0)
+    assert placed(track, [NewCue(590, lat, lon, "Tracks", "Danger")])[0]["i"] == 2
+
+
+def test_a_new_cue_that_is_not_on_the_line_any_more_is_refused(copied):
+    c, account = copied
+    written = len(puts(account))
+    r = save(c, [add(account, 2500, off=0.002)])
+    assert r.status_code == 409 and "place them again" in r.json()["detail"]
+    assert save(c, [add(account, 2500, type_="Teleport")]).status_code == 422
+    assert save(c, [add(account, 2500, text="  ")]).status_code == 400
+    assert len(puts(account)) == written
+
+
 @pytest.mark.parametrize("cues, status", [
-    ([], 400), ([{"id": "x", "action": "delete"}], 400), ([{"id": "x", "action": "edit", "text": " \n "}], 400),
-    ([{"id": "x", "action": "edit", "text": "y" * 501}], 400), ([{"id": "x", "action": "remove"}], 409),
+    ([], 400), ([{"id": "x", "action": "delete"}], 400), ([{"id": "x", "action": "edit", "text": " \n ", "type": "Left"}], 400),
+    ([{"id": "x", "action": "edit", "text": "y" * 501, "type": "Left"}], 400), ([{"id": "x", "action": "remove"}], 409),
 ])
 def test_bad_requests(copied, cues, status):
     assert save(copied[0], cues).status_code == status
