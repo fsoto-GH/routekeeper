@@ -81,7 +81,10 @@
 .rk-cue__body { grid-column: 1 / -1; padding: 2px 14px 14px var(--text-at, 14px); }
 .rk-cue__actions .rk-btn { flex: 1 1 60px; max-width: 140px; padding: 0 4px; font-size: var(--rk-text-sm); }
 .rk-cue__actions .rk-btn[aria-pressed='true'] { border-color: var(--rk-text-muted); background: var(--rk-kept-bg); }
-.rk-cue__add { align-self: center; margin-right: 14px; padding: 0 14px; font-size: var(--rk-text-sm); }
+/* Lower than its row, so buttons below each other stay apart. A finger can still hit the whole row height. */
+.rk-cue__add { position: relative; align-self: center; height: 30px; margin-right: 14px; padding: 0 14px; border-radius: var(--rk-radius-sm); background: none; color: var(--rk-link); }
+.rk-cue__add::after { content: ''; position: absolute; inset: -8px -14px; }
+.rk-cue__add:hover:not(:disabled) { border-color: var(--rk-link); }
 .rk-cue__form { display: flex; flex-direction: column; gap: 10px; }
 .rk-cue__form p { font-size: var(--rk-text-sm); }
 .rk-cue__form p:focus { outline: none; }
