@@ -81,6 +81,7 @@ class CopyIn(BaseModel):
     route: str = Field(max_length=200)
     length_m: float = Field(allow_inf_nan=False)
     name: str = Field(max_length=128)
+    private: bool = False
     attempt: str = Field(pattern=r"^[0-9a-f]{32}$")
     changes: list[ChangeIn] = Field(min_length=1, max_length=500)
 
@@ -555,7 +556,7 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
                     Change(x.from_m, x.to_m, x.ride_line, x.on_roads, [n for n in (n.cleaned() for n in x.names) if n[2]])
                     for x in wanted.changes]
                 draft = draft_copy(original, rid, wanted.length_m, name, wanted_changes, date.today())
-                return send_copy(c, draft, name)
+                return send_copy(c, draft, name, wanted.private)
         try:
             # Runs to the end even if the visitor leaves: a half-made copy would be worse.
             return await attempts.run(attempt, lambda: anyio.to_thread.run_sync(make))
@@ -570,7 +571,7 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
         except Exception:
             log.exception("making a copy failed")
             raise HTTPException(500, "Something went wrong here, and the copy may have been made. Look for it in your "
-                                     "RideWithGPS routes before you try again, and check that it is private.")
+                                     "RideWithGPS routes before you try again, and check who can see it.")
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST"])
     async def nothing(path: str):

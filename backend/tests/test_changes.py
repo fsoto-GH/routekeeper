@@ -43,7 +43,7 @@ def spans(found):
 def test_a_new_copy_shows_what_was_changed(copied):
     c, account = copied
     found = look(c)
-    assert (found["copy"]["id"], found["original"]["id"]) == ("777", "11111") and found["private"] and not found["no_cues"]
+    assert (found["copy"]["id"], found["original"]["id"]) == ("777", "11111") and found["visibility"] == "public" and not found["no_cues"]
     assert spans(found) == [(4000, 5000, 4000, 6000)]
     s, = found["sections"]
     assert (s["n"], s["near"]["name"]) == (1, "Control 2") and len(s["line"]) > 10 and len(s["original_line"]) > 10
@@ -62,9 +62,11 @@ def test_later_edits_on_ridewithgps_show_up(copied):
     next(x for x in cues if x["t"] == "Left" and "check road name" in x["n"])["n"] = "Left onto Oak St"
     next(x for x in cues if x["n"] == "Keep going on Main St")["n"] = "Right onto Main St"
     cues.remove(next(x for x in cues if x["n"] == "North Rd"))
-    account.new["visibility"] = "public"
+    account.new["visibility"] = "private"
     found = look(c)
-    assert "Left onto Oak St" in texts(found["new_cues"]) and not found["private"]
+    assert "Left onto Oak St" in texts(found["new_cues"]) and found["visibility"] == "private"
+    account.new["visibility"] = "followers_only"
+    assert look(c)["visibility"] is None
     assert [(x["was"], x["text"]) for x in found["edited_cues"]] == [("Keep going on Main St", "Right onto Main St")]
     assert found["check_cues"] == [] and texts(found["removed_cues"]) == ["Control 2: bridge cafe", "North Rd"]
 

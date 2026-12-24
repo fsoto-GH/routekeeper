@@ -138,8 +138,8 @@ def changes(original: dict, original_id: str, copy: dict, copy_id: str) -> dict:
     ends = [m for s in diff.sections for m in (s.new_from, s.new_to)]
     return {
         "copy": route_summary(copy, copy_id, new_along), "original": route_summary(original, original_id, old_along),
-        # Only an answer that says so counts as private.
-        "private": copy.get("visibility") == "private",
+        # RideWithGPS has more kinds, for followers and members.  The page only names these two.
+        "visibility": copy.get("visibility") if copy.get("visibility") in ("public", "private") else None,
         "editable": original_of(copy) not in (None, copy_id),  # see edits.py
         "sections": [section(n, s) for n, s in enumerate(diff.sections, 1)],
         "new_cues": [c for j, c in enumerate(now) if j not in kept],

@@ -1,7 +1,10 @@
 import type { CueEdit } from "../api/types";
 
-/** What the visitor decided about a cue. Only "edit" and "remove" are saved to the copy. */
-export type CueDraft = { do: "keep" } | { do: "remove" } | { do: "edit"; text: string; type: string };
+/**
+ * What the visitor decided about a cue. Only "edit" and "remove" are saved to the copy.
+ * "keep" is a note to themselves: it stays as it is, and a new turn is ticked off.
+ */
+export type CueDraft = { do: "keep" } | { do: "remove" } | { do: "edit"; text: string; type: string; ticked?: boolean };
 /** By cue id. A cue that is changed on RideWithGPS gets another id. */
 export type CueDrafts = Readonly<Record<string, CueDraft>>;
 

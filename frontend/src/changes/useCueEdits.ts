@@ -14,6 +14,16 @@ interface Problem {
 const MAYBE_SAVED = "No answer came back, so the changes may or may not be saved.";
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
+/** A saved cue has a new id. If it was ticked off, it still is. */
+function ticksAfter(drafts: CueDrafts, before: Changes, now: Changes | null): [string, CueDraft][] {
+  return before.new_cues.flatMap((old): [string, CueDraft][] => {
+    const d = drafts[old.id];
+    if (d?.do !== "edit" || !d.ticked) return [];
+    const found = now?.new_cues.find((c) => c.text === d.text && c.type === d.type && Math.abs(c.at_m - old.at_m) < 1);
+    return found ? [[found.id, { do: "keep" }]] : [];
+  });
+}
+
 /** The visitor's changes to the cues of a copy, until they are saved to RideWithGPS. */
 export function useCueEdits(copyRef: CopyRef, changes: Changes, onChanges: (c: Changes) => void, reload: () => void) {
   const [drafts, setDrafts] = useState<CueDrafts>(() => draftsOf(copyRef.id));
@@ -56,7 +66,8 @@ export function useCueEdits(copyRef: CopyRef, changes: Changes, onChanges: (c: C
     try {
       const { changes: now } = await saveCues({ copy: copyRef.id, original: copyRef.original ?? "", attempt: newAttempt(), cues: edits });
       const sent = new Set(edits.map((e) => e.id));
-      put(Object.fromEntries(Object.entries(drafts).filter(([id]) => !sent.has(id))));
+      const left = Object.entries(drafts).filter(([id]) => !sent.has(id));
+      put(Object.fromEntries([...left, ...ticksAfter(drafts, changes, now)]));
       setNotice(`${plural(edits.length, "change")} saved to the copy.`);
       if (now) onChanges(now);
       else reload();

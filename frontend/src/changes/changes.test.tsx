@@ -17,7 +17,7 @@ const d = difference(5);
 const changes: Changes = {
   copy: { ...comparison.route, id: "777", name: "Lakes Loop (edited)", url: "https://ridewithgps.com/routes/777", length_m: 168_400 },
   original: { ...comparison.route, id: "123", url: "https://ridewithgps.com/routes/123" },
-  private: true, editable: true, no_cues: false,
+  visibility: "private", editable: true, no_cues: false,
   sections: [{
     n: 1, from_m: 138_000, to_m: 141_000, original_from_m: 137_500, original_to_m: 138_900,
     line: d.ride_line, original_line: d.route_line, near: { name: "Woodstock", offset_m: 2000 },
@@ -76,7 +76,7 @@ describe("the changes in a copy", () => {
   });
 
   it("say when there are no cues, or no changes", async () => {
-    answers["/api/changes/777"] = answer({ no_cues: true, sections: [], private: false });
+    answers["/api/changes/777"] = answer({ no_cues: true, sections: [], visibility: null });
     await open();
     expect(screen.getByRole("alert").textContent).toContain("no cue sheet");
     expect(screen.queryByText("New turns")).toBeNull();
@@ -178,6 +178,36 @@ describe("changing cues", () => {
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/changes/777")).toHaveLength(2));
   });
 
+  it("ticks off new turns, also through an edit and its save", async () => {
+    const box = (name: string) => screen.queryByRole<HTMLInputElement>("checkbox", { name: `Checked: ${name}` });
+    const count = () => card("New turns").querySelector(".rk-checklist__count")!.textContent;
+    await open();
+    expect(within(card("May be wrong now")).queryByRole("checkbox")).toBeNull();
+    fireEvent.click(box("12.0 km Right onto Oak St")!);
+    expect([count(), box("12.0 km Right onto Oak St")!.checked]).toEqual(["1 of 3 checked", true]);
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // only a note
+
+    fireEvent.click(button(/^11.0 km/));
+    fireEvent.click(button("Edit: 11.0 km Left"));
+    change("Text", "Left onto Elm St");
+    fireEvent.keyDown(screen.getByLabelText("Text"), { key: "Enter" });
+    expect([count(), box("11.0 km Left")!.checked]).toEqual(["2 of 3 checked", true]);
+    fireEvent.click(box("11.0 km Left")!);
+    expect([count(), box("11.0 km Left")!.checked]).toEqual(["1 of 3 checked", false]);
+    expect(button("Save 1 cue change to the copy")).toBeTruthy(); // the edit is still there
+    fireEvent.click(box("11.0 km Left")!);
+
+    const after = { ...cue("Left onto Elm St", "Left", 11_000), id: "new" };
+    answers["/api/cues"] = () => json({ changes: { ...checked, new_cues: [changes.new_cues[0], after, changes.new_cues[2]] } });
+    fireEvent.click(button("Save 1 cue change to the copy"));
+    await screen.findByText("1 change saved to the copy.");
+    expect([count(), box("11.0 km Left onto Elm St")!.checked]).toEqual(["2 of 3 checked", true]);
+
+    fireEvent.click(button(/^3.1 km/));
+    fireEvent.click(button(/^Remove: 3.1 km/));
+    expect(box("3.1 km 4 turns close together")).toBeNull();
+  });
+
   it("starts with the name from the map", async () => {
     lookup.roadAfterTurn.mockResolvedValue("Orth Road");
     await open();
@@ -251,7 +281,7 @@ describe("from the start screen", () => {
 });
 
 describe("right after making the copy", () => {
-  const copy = { id: "777", url: changes.copy.url, name: "Lakes Loop (edited)", length_m: 168_400, private: true, cues_ok: true };
+  const copy = { id: "777", url: changes.copy.url, name: "Lakes Loop (edited)", length_m: 168_400, visibility: "private", visibility_ok: true, cues_ok: true };
 
   async function make(answer: object) {
     window.history.replaceState(null, "", "/");
@@ -283,12 +313,13 @@ describe("right after making the copy", () => {
 
   it("warns that it is not private, also when the changes cannot be read", async () => {
     answers["/api/changes/777"] = () => json({ detail: "RideWithGPS did not answer." }, 502);
-    await make({ private: false });
+    await make({ visibility_ok: false });
     await screen.findByText("RideWithGPS did not answer.");
     expect(screen.getByText(/could not be made private/)).toBeTruthy();
-    answers["/api/changes/777"] = answer({ private: false });
+    answers["/api/changes/777"] = answer({ visibility: "public" });
     fireEvent.click(button("Try again"));
     await screen.findByText(/Your copy is ready\. The original is/);
     expect(screen.getByText(/could not be made private/)).toBeTruthy();
+    expect(screen.getByText("Public")).toBeTruthy();
   });
 });

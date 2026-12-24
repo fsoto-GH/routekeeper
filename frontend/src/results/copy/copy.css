@@ -1,6 +1,11 @@
 .rk-copy { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 /* Kept in the page while empty, so that screen readers notice the text that comes. */
 .rk-copy [role='status']:empty { display: block; margin-top: -14px; }
+.rk-see { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; }
+.rk-see legend { padding: 0; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-see label { min-height: var(--rk-tap); display: flex; gap: 12px; padding: 8px 0; cursor: pointer; }
+.rk-see input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--rk-accent); }
+.rk-see small { display: block; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
 .rk-copy__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .rk-copy__buttons .rk-btn--primary { flex: 1 1 auto; }
 

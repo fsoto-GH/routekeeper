@@ -116,7 +116,7 @@ class RwgpsClient:
                      sleep: Callable[[float], None] = time.sleep) -> str:
         """Upload a new route and return its id.  It has the account's default visibility."""
         unsure = ("RideWithGPS stopped answering, so the copy may have been made. Look for it in your routes before you "
-                  "try again, and check that it is private")
+                  "try again, and check who can see it")
         try:
             body = self._send("POST", "/api/v1/routes", files={"file": ("route.gpx", gpx, "application/gpx+xml")},
                               data={"name": name, "description": description, "attach_waypoints": "true"})
@@ -128,7 +128,7 @@ class RwgpsClient:
         while task.get("status") == "pending":
             if waited >= wait_s:
                 raise RwgpsError("RideWithGPS is still working on the copy. Look for it in your routes in a few minutes, "
-                                 "and check that it is private", 504)
+                                 "and check who can see it", 504)
             step = 1.0 if waited < 20 else 3.0
             sleep(step)
             waited += step

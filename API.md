@@ -15,7 +15,7 @@ Errors are always `{"detail": "a sentence for the user"}` with a 4xx/5xx status.
 | `POST /api/compare` | `Comparison`. Multipart form: `route` (id or link), and either `trip` (ride id) or up to 5 `files` (.gpx, .fit; 15 MB each, 30 MB together). |
 | `GET /api/changes/{copy id}?original=id` | `Changes`. `original` (id or link) is only needed when the copy's description does not name it; ours do. 422 when no original is known, or when the routes have too little in common. |
 | `POST /api/cues` | `{"changes": Changes \| null}`. JSON body `CuesRequest`. Changes cues of a copy on RideWithGPS; `null` means saved, but it could not be read again. Only for a route whose description says that it is a copy made here (422 otherwise). The copy is read first and all its cues are sent back, so other edits stay. 409 when one of the cues is not the same any more; then nothing is saved. 401 when not signed in, 504 when no answer came, so it may or may not be saved. |
-| `POST /api/copy` | `Copy`. JSON body `CopyRequest`. Makes a new private route on the visitor's RideWithGPS account. 401 when not signed in, 409 when the route has changed since the comparison. Takes 5 to 60 s. |
+| `POST /api/copy` | `Copy`. JSON body `CopyRequest`. Makes a new route on the visitor's RideWithGPS account. 401 when not signed in, 409 when the route has changed since the comparison. Takes 5 to 60 s. |
 
 ```ts
 type LatLon = [number, number];
@@ -61,6 +61,7 @@ interface CopyRequest {
   route: string;             // route id
   length_m: number;          // Comparison.route.length_m, to notice a route that changed meanwhile
   name: string;              // 1 to 128 characters
+  private?: boolean;         // default false: public
   attempt: string;           // 32 hex digits, new for each try. The same request again gets the first outcome (kept 15 minutes), not a second route
   changes: {               // the chosen differences
     from_m: number; to_m: number;  // from the Comparison; the page moves them up to 20 m so that a line on the roads joins at the corner
@@ -72,7 +73,8 @@ interface CopyRequest {
 
 interface Copy {
   id: string; url: string; name: string; length_m: number;
-  private: boolean;          // false: it could not be made private, so warn clearly
+  visibility: "public" | "private";  // what was asked for
+  visibility_ok: boolean;    // false: RideWithGPS did not confirm it, so warn clearly
   cues_ok: boolean;          // false: the route exists but has no cues
 }
 ```
@@ -80,7 +82,7 @@ interface Copy {
 ```ts
 interface Changes {          // worked out from the two routes as they are now; distances are the ones RideWithGPS shows
   copy: RouteSummary; original: RouteSummary;
-  private: boolean;          // false also when RideWithGPS does not say
+  visibility: "public" | "private" | null;  // as it is now; null for the kinds in between, such as followers only
   editable: boolean;         // the copy says it was made here, so POST /api/cues takes it
   no_cues: boolean;          // the original has cues and the copy has none
   sections: {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { arrowsFor, turnOf, type CheckItem, type CheckList } from "../lib/checks";
 import type { CueDraft, CueDrafts } from "../lib/cueDrafts";
 
@@ -15,13 +15,16 @@ interface Props {
 
 /** One list of cues, as a card that folds. Each row goes to its place on the map. */
 export function CueCard({ list, shown, drafts, locked, onShow, onDraft }: Props) {
-  const { title, hint, open, decide, items } = list;
-  const done = items.filter((i) => i.cue && drafts[i.cue.id]).length;
+  const { title, hint, open, todo, items } = list;
+  const done = items.filter(({ cue }) => {
+    const draft = cue && drafts[cue.id];
+    return draft && (draft.do !== "edit" || todo === "decide" || draft.ticked);
+  }).length;
   return (
     <details className="rk-checklist" open={open}>
       <summary>
         <h3>{title}</h3>
-        <span className="rk-checklist__count">{decide && done ? `${done} of ${items.length} decided` : items.length}</span>
+        <span className="rk-checklist__count">{todo && done ? `${done} of ${items.length} ${todo === "tick" ? "checked" : "decided"}` : items.length}</span>
       </summary>
       <p className="rk-dim">{hint}</p>
       <ul>
@@ -29,7 +32,7 @@ export function CueCard({ list, shown, drafts, locked, onShow, onDraft }: Props)
           <CueRow
             key={item.cue?.id ?? item.key}
             item={item}
-            decide={decide}
+            todo={todo}
             shown={item.key === shown}
             draft={item.cue && drafts[item.cue.id]}
             locked={locked}
@@ -44,7 +47,7 @@ export function CueCard({ list, shown, drafts, locked, onShow, onDraft }: Props)
 
 interface RowProps {
   item: CheckItem;
-  decide: boolean;
+  todo: CheckList["todo"];
   shown: boolean;
   draft: CueDraft | undefined;
   locked: boolean;
@@ -52,13 +55,15 @@ interface RowProps {
   onDraft: (draft: CueDraft | null) => void;
 }
 
-function CueRow({ item, decide, shown, draft, locked, onShow, onDraft }: RowProps) {
+function CueRow({ item, todo, shown, draft, locked, onShow, onDraft }: RowProps) {
   const [editing, setEditing] = useState(false);
   const { cue } = item;
   const text = draft?.do === "edit" ? draft.text : item.text;
   const was = draft?.do === "edit" ? item.text : item.was;
   const turn = draft?.do === "edit" ? turnOf(draft.type) : item.turn;
   const name = [item.place, item.text].filter(Boolean).join(" ");
+  const ticked = draft?.do === "keep" || (draft?.do === "edit" && draft.ticked === true);
+  const tick = () => onDraft(draft?.do === "edit" ? { ...draft, ticked: !ticked } : ticked ? null : { do: "keep" });
   const edit = () => {
     if (!shown) onShow();
     setEditing(true);
@@ -70,7 +75,7 @@ function CueRow({ item, decide, shown, draft, locked, onShow, onDraft }: RowProp
   );
 
   return (
-    <li data-draft={draft?.do}>
+    <li data-draft={draft?.do} data-shown={shown || undefined} data-ticked={(todo === "tick" && ticked) || undefined}>
       <button type="button" className="rk-cue__head" aria-pressed={shown} data-place={item.place ? true : undefined} onClick={onShow}>
         {item.place && <span className="rk-figure">{item.place}</span>}
         {item.place && <TurnArrow turn={turn} />}
@@ -82,6 +87,11 @@ function CueRow({ item, decide, shown, draft, locked, onShow, onDraft }: RowProp
           {draft?.do === "remove" && <small className="rk-cue__draft"> Will be removed, not saved yet</small>}
         </span>
       </button>
+      {cue && todo === "tick" && draft?.do !== "remove" && (
+        <label className="rk-cue__tick" title="Checked">
+          <input type="checkbox" aria-label={`Checked: ${name}`} checked={ticked} disabled={locked} onChange={tick} />
+        </label>
+      )}
       {cue && editing && (
         <CueForm
           text={draft?.do === "edit" ? draft.text : item.suggestion ?? item.text}
@@ -90,13 +100,15 @@ function CueRow({ item, decide, shown, draft, locked, onShow, onDraft }: RowProp
           onCancel={() => setEditing(false)}
           onDone={(next, type) => {
             setEditing(false);
-            onDraft(next === cue.text && type === cue.type ? null : { do: "edit", text: next, type });
+            const same = next === cue.text && type === cue.type;
+            // Whoever wrote the text has checked it.
+            onDraft(!same ? { do: "edit", text: next, type, ticked: todo === "tick" } : ticked ? { do: "keep" } : null);
           }}
         />
       )}
-      {cue && !editing && (decide || shown || draft) && (
-        <div className="rk-cue__actions">
-          {decide && draft?.do !== "remove" && draft?.do !== "edit" && action("Keep", draft?.do === "keep" ? null : { do: "keep" }, draft?.do === "keep")}
+      {cue && !editing && (todo === "decide" || shown || draft?.do === "edit" || draft?.do === "remove") && (
+        <div className="rk-cue__body rk-cue__actions">
+          {todo === "decide" && draft?.do !== "remove" && draft?.do !== "edit" && action("Keep", draft?.do === "keep" ? null : { do: "keep" }, draft?.do === "keep")}
           {draft?.do !== "remove" && (
             <button type="button" className="rk-btn" aria-label={`Edit: ${name}`} disabled={locked} onClick={edit}>Edit</button>
           )}
@@ -119,18 +131,29 @@ interface FormProps {
 function CueForm({ text: startText, type: startType, name, onCancel, onDone }: FormProps) {
   const [text, setText] = useState(startText);
   const [type, setType] = useState(startType);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const end = field.current?.value.length ?? 0;
+    field.current?.focus();
+    field.current?.setSelectionRange(end, end); // mostly it is the road name that needs a fix
+  }, []);
   const clean = text.replace(/\s+/g, " ").trim();
+  const done = () => clean && onDone(clean, type);
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (clean) onDone(clean, type);
+    done();
+  };
+  // A cue is one line, however long it looks here.
+  const press = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    done();
   };
   return (
-    <form className="rk-cue__form" aria-label={`Edit ${name}`} noValidate onSubmit={send} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+    <form className="rk-cue__body rk-cue__form" aria-label={`Edit ${name}`} noValidate onSubmit={send} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
       <label className="rk-field">
         Text
-        <input ref={field} type="text" autoComplete="off" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea ref={field} rows={2} autoComplete="off" enterKeyHint="done" maxLength={500} value={text} onKeyDown={press} onChange={(e) => setText(e.target.value)} />
       </label>
       <label className="rk-field">
         Arrow

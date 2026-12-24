@@ -1,16 +1,17 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { LOGIN_TAB_URL } from "../api/client";
-import type { Changes, LatLon, Section } from "../api/types";
+import type { Changes, LatLon, Section, Visibility } from "../api/types";
 import { checkLists } from "../lib/checks";
 import type { CopyRef } from "../lib/copyAddress";
 import { boundsOf } from "../lib/geo";
 import { change, lengthText, type Units } from "../lib/units";
 import { placeText, sectionText, spanText } from "../lib/wording";
 import { aroundPlace, changesDrawing, type MapBase } from "../map/mapData";
+import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import { useNameHints } from "../roads/useNameHints";
 import { CueCard } from "./CueCard";
-import { NotPrivate, Title } from "./parts";
+import { NotAsAsked, Title } from "./parts";
 import { useCueEdits } from "./useCueEdits";
 
 interface Props {
@@ -19,8 +20,8 @@ interface Props {
   onChanges: (changes: Changes) => void;
   /** The copy was made a moment ago. */
   made: boolean;
-  /** Making it private failed. */
-  notPrivate: boolean;
+  /** What it could not be made just now. */
+  failed: Visibility | null;
   units: Units;
   busy: boolean;
   problem: string | null;
@@ -31,7 +32,7 @@ interface Props {
 /** By number and key, because reading the copy again makes new objects. */
 type Shown = { section: number } | { item: string } | null;
 
-export function ChangesView({ copyRef, changes, onChanges, made, notPrivate, units, busy, problem, onReload, back }: Props) {
+export function ChangesView({ copyRef, changes, onChanges, made, failed, units, busy, problem, onReload, back }: Props) {
   const { copy, original, sections } = changes;
   const [shown, setShown] = useState<Shown>(null);
   const [viewKey, setViewKey] = useState(0);
@@ -54,7 +55,6 @@ export function ChangesView({ copyRef, changes, onChanges, made, notPrivate, uni
   };
   const legend: LegendItem[] = [["route", "Same as the original"]];
   if (sections.length) legend.push(["use", "New in the copy"], ["removed", "Only on the original"]);
-  const isPrivate = changes.private && !notPrivate;
   const cueLists = changes.no_cues ? [] : lists;
 
   return (
@@ -65,14 +65,14 @@ export function ChangesView({ copyRef, changes, onChanges, made, notPrivate, uni
             <Title>{copy.name}</Title>
             <p className="rk-changes__facts">
               <span className="rk-figure">{lengthText(copy.length_m, units)}</span>
-              {isPrivate && <span className="rk-copy__private">Private</span>}
+              {changes.visibility && <span className="rk-copy__seen" data-visibility={changes.visibility}>{changes.visibility === "public" ? "Public" : "Private"}</span>}
             </p>
             <p>
               {made ? "Your copy is ready. The original is " : "Compared with "}
               <a href={original.url ?? undefined} target="_blank" rel="noopener">{original.name}</a>, {lengthText(original.length_m, units)}.
             </p>
           </div>
-          {notPrivate && !changes.private && <NotPrivate />}
+          {failed && changes.visibility !== failed && <NotAsAsked wanted={failed} />}
           {changes.no_cues && (
             <p role="alert" className="rk-alert">This copy has no cue sheet. Add the cues on RideWithGPS.</p>
           )}
@@ -124,6 +124,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, notPrivate, uni
           <p role="status" className="rk-problem">{problem}</p>
         </div>
       </div>
+      <SideResizer />
       <MapPane
         base={base}
         drawing={drawing}

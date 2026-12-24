@@ -1,0 +1,31 @@
+/* Lies over the edge between the list and the map, so it takes no room of its own. */
+.rk-resizer {
+  grid-area: 1 / 2;
+  justify-self: start;
+  z-index: 3;
+  width: 12px;
+  margin-left: -6px;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+.rk-resizer::before {
+  content: '';
+  width: 4px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--rk-text-muted);
+  transition: height 0.15s, background-color 0.15s;
+}
+.rk-resizer:hover::before, .rk-resizer:active::before { height: 100%; border-radius: 0; background: var(--rk-accent); }
+.rk-resizer:focus-visible { outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-resizer::before { transition: none; }
+}
+
+/* ── Phone: the list is under the map ── */
+@media (max-width: 700px) {
+  .rk-resizer { display: none; }
+}

@@ -5,7 +5,7 @@ import type { CopyRef } from "../lib/copyAddress";
 import { readRouteInput } from "../lib/routeLink";
 import type { Units } from "../lib/units";
 import { ChangesView } from "./ChangesView";
-import { NotPrivate, Title } from "./parts";
+import { NotAsAsked, Title } from "./parts";
 import { useChanges } from "./useChanges";
 import "../results/results.css";
 import "./changes.css";
@@ -24,19 +24,19 @@ interface Props {
 export function ChangesScreen({ copyRef, made, units, onOriginal, onBack }: Props) {
   const { changes, problem, busy, again, replace } = useChanges(copyRef);
   const url = `https://ridewithgps.com/routes/${copyRef.id}`;
-  const notPrivate = made !== null && !made.private;
+  const failed = made && !made.visibility_ok ? made.visibility : null;
   const back = onBack && <button type="button" className="rk-btn rk-btn--tall" onClick={onBack}>Back to the comparison</button>;
 
   if (changes) {
     return (
-      <ChangesView copyRef={copyRef} changes={changes} onChanges={replace} made={made !== null} notPrivate={notPrivate} units={units} busy={busy} problem={problem?.message ?? null} onReload={again} back={back} />
+      <ChangesView copyRef={copyRef} changes={changes} onChanges={replace} made={made !== null} failed={failed} units={units} busy={busy} problem={problem?.message ?? null} onReload={again} back={back} />
     );
   }
   return (
     <main className="rk-changes-wait">
       <Title>{made ? made.name : "Changes in a copy"}</Title>
       {made && <p>Your copy is ready on RideWithGPS.</p>}
-      {notPrivate && <NotPrivate />}
+      {failed && <NotAsAsked wanted={failed} />}
       {busy && <p role="status">Reading the copy and the original...</p>}
       {problem && (
         <>

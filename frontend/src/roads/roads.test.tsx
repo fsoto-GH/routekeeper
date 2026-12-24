@@ -23,7 +23,7 @@ const create = () => button("Create an edited copy");
 
 beforeEach(() => startMockApi({
   "/api/session": session({ connected: true }),
-  "/api/copy": () => json({ id: "99", url: "", name: "x", length_m: 1, private: true, cues_ok: true }),
+  "/api/copy": () => json({ id: "99", url: "", name: "x", length_m: 1, visibility: "public", visibility_ok: true, cues_ok: true }),
 }));
 
 function show(found: () => Promise<Followed | null>) {

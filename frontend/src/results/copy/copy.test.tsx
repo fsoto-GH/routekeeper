@@ -9,7 +9,7 @@ vi.mock("../../map/RouteMap", () => ({ default: () => null }));
 
 const made: Copy = {
   id: "99", url: "https://ridewithgps.com/routes/99", name: "Lakes Loop (edited)", length_m: 168400,
-  private: true, cues_ok: true,
+  visibility: "public", visibility_ok: true, cues_ok: true,
 };
 const onRestart = vi.fn();
 const onShowCopy = vi.fn();
@@ -79,7 +79,7 @@ describe("creating it", () => {
     const body = JSON.parse(String(sent()[0].init!.body)) as CopyRequest;
     const { from_m, to_m, ride_line } = difference(3);
     expect(body).toEqual({
-      route: "12345678", length_m: comparison.route.length_m, name: "Lakes Loop 2", changes: [{ from_m, to_m, ride_line, on_roads: false, names: [] }],
+      route: "12345678", length_m: comparison.route.length_m, name: "Lakes Loop 2", private: false, changes: [{ from_m, to_m, ride_line, on_roads: false, names: [] }],
       attempt: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
     });
   });
@@ -106,6 +106,16 @@ describe("creating it", () => {
     const later = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(later);
     expect(later.defaultPrevented).toBe(false);
+  });
+
+  it("is public unless the visitor picks private", async () => {
+    await openForm();
+    const seen = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+    expect([seen(/^Public/).checked, seen(/^Private/).checked]).toEqual([true, false]);
+    fireEvent.click(seen(/^Private/));
+    fireEvent.click(button("Create the copy"));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((JSON.parse(String(sent()[0].init!.body)) as CopyRequest).private).toBe(true);
   });
 
   it("asks for a name", async () => {

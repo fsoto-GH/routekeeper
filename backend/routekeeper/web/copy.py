@@ -1,7 +1,7 @@
 """Make an edited copy of a route as a new route on the visitor's account.
 
 The original is only read.  Steps: build the new line and its cues, upload it
-with the stops, make it private at once, then add the cues to the track that
+with the stops, make it public or private at once, then add the cues to the track that
 RideWithGPS stored.
 """
 from __future__ import annotations
@@ -143,24 +143,25 @@ def place_cues(cues: Sequence[dict], sent: Sequence[dict], stored: Sequence[dict
     return sorted(out, key=lambda c: c["i"])
 
 
-def send_copy(client: RwgpsClient, draft: Draft, name: str) -> dict:
+def send_copy(client: RwgpsClient, draft: Draft, name: str, private: bool = False) -> dict:
     new_id = client.create_route(draft.gpx, name, draft.description)
     url = f"https://ridewithgps.com/routes/{new_id}"
-    # First of all: a new route takes the account's default, which can be public.
-    private = False
+    # First of all: a new route takes the account's default, which can be either.
+    wanted = "private" if private else "public"
+    visible_ok = False
     for _ in range(3):
         try:
-            private = client.update_route(new_id, visibility="private").get("visibility") == "private"
+            visible_ok = client.update_route(new_id, visibility=wanted).get("visibility") == wanted
         except RwgpsError as e:
-            log.warning("could not make a copy private: %s", e.status)
-        if private:
+            log.warning("could not make a copy %s: %s", wanted, e.status)
+        if visible_ok:
             break
     # From here on the route exists, so problems are reported with it, not instead of it.
     stored: dict = {}
     cues_ok = not draft.cues.cues
     try:
         stored = client.route(new_id)
-        private = stored.get("visibility", "private" if private else None) == "private"
+        visible_ok = stored.get("visibility", wanted if visible_ok else None) == wanted
         if draft.cues.cues:
             placed = place_cues(draft.cues.cues, draft.splice.track, stored["track_points"])
             after = client.update_route(new_id, course_points=for_rwgps(placed))
@@ -170,5 +171,5 @@ def send_copy(client: RwgpsClient, draft: Draft, name: str) -> dict:
     return {
         "id": new_id, "url": url, "name": name,
         "length_m": round(float(stored.get("distance") or draft.splice.length_m), 1),
-        "private": private, "cues_ok": cues_ok,
+        "visibility": wanted, "visibility_ok": visible_ok, "cues_ok": cues_ok,
     }

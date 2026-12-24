@@ -5,6 +5,7 @@ import { sideTripText, toggleSideTrip, withoutSideTrips, type LeftOut } from "..
 import type { Units } from "../lib/units";
 import { copyFacts, copyStatus, kindText, likenessText, lowerFirst, mapLabel, rideSummary, spanText } from "../lib/wording";
 import { comparisonDrawing, viewBounds, type MapBase } from "../map/mapData";
+import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import { useRoads } from "../roads/useRoads";
 import { CopyAction } from "./copy/CopyAction";
@@ -132,6 +133,7 @@ export function ResultsScreen({ comparison, units, onRestart, onShowCopy }: Prop
           likeness={likenessText(current, decisions)}
         />
       </div>
+      <SideResizer />
       <MapPane
         base={base}
         drawing={drawing}

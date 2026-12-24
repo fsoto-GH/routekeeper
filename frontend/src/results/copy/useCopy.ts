@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCopy, getSession } from "../../api/client";
 import { ApiError, isAbort, messageOf } from "../../api/errors";
-import type { Comparison, Copy, Difference } from "../../api/types";
+import type { Comparison, Copy, Difference, Visibility } from "../../api/types";
 import { copyRequest, defaultCopyName, newAttempt } from "../../lib/copyRequest";
 
 /** What the dialog shows before a copy is made. */
@@ -36,6 +36,7 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<CopyStep>({ at: "checking" });
   const [name, setName] = useState(() => defaultCopyName(route.name));
+  const [visibility, setVisibility] = useState<Visibility>("public"); // a pre-ride update is for the riders
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<CopyProblem | null>(null);
   const [made, setMade] = useState<{ copy: Copy; key: string } | null>(null);
@@ -103,7 +104,7 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
     setBusy(true);
     setProblem(null);
     try {
-      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt())));
+      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt()), visibility));
       attempt.current = null;
       setMade({ copy, key: keyOf(chosen) });
       setOpen(false);
@@ -124,7 +125,7 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
   };
 
   return {
-    open, step, name, busy, problem,
+    open, step, name, visibility, busy, problem,
     copy: made?.copy ?? null,
     /** The copy was made from other decisions than the ones now. */
     outdated: made !== null && made.key !== keyOf(chosen),
@@ -132,6 +133,7 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
     start,
     submit,
     setName,
+    setVisibility,
     checkAgain: () => check(),
     signingIn: () => setAwaited(true),
     close: () => {

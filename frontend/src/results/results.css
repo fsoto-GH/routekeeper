@@ -2,11 +2,14 @@
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template: minmax(0, 1fr) / 381px minmax(0, 1fr);
+  /* The visitor can drag the edge (SideResizer), but the map keeps 360px. */
+  grid-template: minmax(0, 1fr) / clamp(340px, var(--rk-side-width, clamp(381px, 26vw, 520px)), max(340px, 100vw - 360px)) minmax(0, 1fr);
 }
 
+.rk-results .rk-map { grid-area: 1 / 2; }
+
 /* ── List ── */
-.rk-side { min-height: 0; display: flex; flex-direction: column; padding-left: env(safe-area-inset-left); }
+.rk-side { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; padding-left: env(safe-area-inset-left); }
 .rk-side__scroll {
   flex: 1 1 0;
   min-height: 0;
@@ -114,8 +117,8 @@
 /* ── Phone: keep this block last ── */
 @media (max-width: 700px) {
   .rk-results { grid-template: minmax(180px, 300px) minmax(0, 1fr) / minmax(0, 1fr); }
-  .rk-map { grid-row: 1; }
-  .rk-side { grid-row: 2; padding-left: 0; }
+  .rk-results .rk-map { grid-area: 1 / 1; }
+  .rk-side { grid-area: 2 / 1; padding-left: 0; }
   .rk-side__scroll { gap: 18px; padding: 16px; }
   .rk-side__title { gap: 2px; }
   .rk-side__title h1 { font-size: 1.25rem; }

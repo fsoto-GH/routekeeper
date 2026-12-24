@@ -26,6 +26,7 @@ it("sends the chosen differences as they came", () => {
     route: "12",
     length_m: comparison.route.length_m,
     name: "New name",
+    private: false,
     attempt: "ab",
     changes: [{ from_m: d.from_m, to_m: d.to_m, ride_line: d.ride_line, on_roads: false, names: [] }],
   });

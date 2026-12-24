@@ -98,6 +98,8 @@ export interface CopyRequest {
   name: string;
   /** One per try, so a request the browser sends twice makes one route. */
   attempt: string;
+  /** Otherwise it is public. */
+  private: boolean;
   changes: (Pick<Difference, "from_m" | "to_m" | "ride_line"> & { on_roads: boolean; names: RoadStretch[] })[];
 }
 
@@ -111,12 +113,17 @@ export interface CueNote {
   lon: number;
 }
 
+export type Visibility = "public" | "private";
+
 export interface Copy {
   id: string;
   url: string;
   name: string;
   length_m: number;
-  private: boolean;
+  /** What was asked for. */
+  visibility: Visibility;
+  /** RideWithGPS confirmed it. */
+  visibility_ok: boolean;
   cues_ok: boolean;
 }
 
@@ -135,7 +142,8 @@ export interface Section {
 export interface Changes {
   copy: RouteSummary;
   original: RouteSummary;
-  private: boolean;
+  /** As it is on RideWithGPS now. Null for anything in between. */
+  visibility: Visibility | null;
   /** The copy was made here, so its cues can be changed here. */
   editable: boolean;
   /** The original has cues and the copy has none. */

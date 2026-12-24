@@ -52,7 +52,8 @@ def original():
 class Account:
     """ridewithgps.com for one signed-in user, who does not own route 11111."""
 
-    def __init__(self, thin=1, fail=(), pending=2):
+    def __init__(self, thin=1, fail=(), pending=2, default="public"):
+        self.default = default
         self.thin, self.fail, self.pending = thin, set(fail), pending
         self.original, self.new, self.log = original(), None, []
 
@@ -108,7 +109,7 @@ class Account:
             near = min(float(haversine_m(lat, lon, p["y"], p["x"])) for p in track)
             pois.append({"name": w.findtext("g:name", None, ns), "type": w.findtext("g:cmt", None, ns), "lat": lat, "lng": lon,
                          "description": w.findtext("g:desc", None, ns), "distances": [1.0] if near <= 100 else []})
-        self.new = {"id": 777, "name": parts["name"].decode(), "description": parts["description"].decode(), "visibility": "public",
+        self.new = {"id": 777, "name": parts["name"].decode(), "description": parts["description"].decode(), "visibility": self.default,
                     "track_points": track, "course_points": [], "points_of_interest": pois, "distance": float(along[-1])}
 
 
@@ -130,19 +131,19 @@ def request_for(c, **changes):
             "changes": [{k: d[k] for k in ("from_m", "to_m", "ride_line")} for d in found["differences"]], **changes}
 
 
-@pytest.mark.parametrize("thin", [1, 3])
-def test_a_copy_is_made(thin):
+@pytest.mark.parametrize("thin, asked, seen", [(1, {}, "public"), (3, {"private": True}, "private")])
+def test_a_copy_is_made(thin, asked, seen):
     account = Account(thin=thin)
     before = json.dumps(account.original)
     c = visitor(account)
-    r = c.post("/api/copy", json=request_for(c))
+    r = c.post("/api/copy", json=request_for(c, **asked))
     assert r.status_code == 200, r.text
     copy, new = r.json(), account.new
 
     assert copy["url"] == "https://ridewithgps.com/routes/777" and copy["name"] == "My copy"
-    assert copy["private"] and new["visibility"] == "private" and copy["cues_ok"]
+    assert copy["visibility"] == new["visibility"] == seen and copy["visibility_ok"] and copy["cues_ok"]
     assert copy["length_m"] == pytest.approx(11_000, abs=120)
-    # Private comes straight after the upload is finished, before anything else.
+    # Who can see it comes straight after the upload is finished, before anything else.
     after = account.log[max(i for i, x in enumerate(account.log) if x[1] == "/api/v1/tasks/5.json") + 1:]
     assert after[0] == ("PUT", "/api/v1/routes/777.json") and after[1] == ("GET", "/api/v1/routes/777.json")
 
@@ -216,12 +217,20 @@ def test_places_do_not_drift_on_a_long_route():
     assert result.route_length_m == pytest.approx(along[-1], abs=1)
 
 
-@pytest.mark.parametrize("fail, private, cues_ok", [("visibility", False, True), ("course_points", True, False)])
-def test_problems_after_the_upload_are_reported_with_the_link(fail, private, cues_ok):
+@pytest.mark.parametrize("fail, visible_ok, cues_ok", [("visibility", False, True), ("course_points", True, False)])
+def test_problems_after_the_upload_are_reported_with_the_link(fail, visible_ok, cues_ok):
     account = Account(fail=[fail])
     c = visitor(account)
-    copy = c.post("/api/copy", json=request_for(c)).json()
-    assert (copy["url"][-3:], copy["private"], copy["cues_ok"]) == ("777", private, cues_ok)
+    copy = c.post("/api/copy", json=request_for(c, private=True)).json()
+    assert (copy["url"][-3:], copy["visibility_ok"], copy["cues_ok"]) == ("777", visible_ok, cues_ok)
+
+
+@pytest.mark.parametrize("default, ok", [("public", True), ("private", False)])
+def test_a_public_copy_that_cannot_be_made_public(default, ok):
+    # No problem when the account makes its routes public anyway.
+    account = Account(fail=["visibility"], default=default)
+    c = visitor(account)
+    assert c.post("/api/copy", json=request_for(c)).json()["visibility_ok"] is ok
 
 
 @pytest.mark.parametrize("change, status, text", [
@@ -270,7 +279,7 @@ def test_a_repeated_request_makes_one_route():
     assert other.status_code == 200 and account.log.count(("POST", "/api/v1/routes")) == 2  # one for each attempt
 
 
-def test_not_told_whether_it_is_private_counts_as_not_private():
+def test_not_told_who_can_see_it_counts_as_a_problem():
     account = Account()
     c = visitor(account)
     answer = Account.__call__
@@ -283,7 +292,7 @@ def test_not_told_whether_it_is_private_counts_as_not_private():
                 out = httpx.Response(200, json={"route": account.new})
         return out
     c = visitor(forgetful)
-    assert c.post("/api/copy", json=request_for(c)).json()["private"] is False
+    assert c.post("/api/copy", json=request_for(c, private=True)).json()["visibility_ok"] is False
 
 
 def test_an_unexpected_failure_does_not_invite_a_blind_retry(monkeypatch):
@@ -297,7 +306,7 @@ def test_an_unexpected_failure_does_not_invite_a_blind_retry(monkeypatch):
 def test_an_upload_that_never_finishes():
     c = visitor(Account(pending=10**6))
     r = c.post("/api/copy", json=request_for(c))
-    assert r.status_code == 504 and "check that it is private" in r.json()["detail"]
+    assert r.status_code == 504 and "check who can see it" in r.json()["detail"]
 
 
 def test_sign_in_from_another_tab():

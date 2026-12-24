@@ -24,8 +24,8 @@ export interface CheckList {
   hint: string;
   /** Something to look at, so it starts open. */
   open: boolean;
-  /** Each cue is to be kept, edited or removed. */
-  decide: boolean;
+  /** "decide": keep, edit or remove each cue. "tick": tick them off once checked. */
+  todo: "decide" | "tick" | null;
   items: CheckItem[];
 }
 
@@ -87,23 +87,23 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       title: "Missing controls",
       hint: "They are no longer on the cue sheet. If riders need them, add them on RideWithGPS.",
       open: true,
-      decide: false,
+      todo: null,
       items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),
     },
-    { title: "New turns", hint: namesHint(c.new_cues) + pick, open: true, decide: false, items: notes("new", c.new_cues, units, c.editable, hints) },
+    { title: "New turns", hint: namesHint(c.new_cues) + (c.editable ? " Tick a turn once you have checked it, or pick it to edit or remove it." : ""), open: true, todo: c.editable ? "tick" : null, items: notes("new", c.new_cues, units, c.editable, hints) },
     {
       title: "May be wrong now",
       hint: "These are still in your copy. The route changes here, so check that they still fit.",
       open: true,
-      decide: c.editable,
+      todo: c.editable ? "decide" : null,
       items: notes("check", c.check_cues, units, c.editable),
     },
-    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, decide: false, items: notes("edited", c.edited_cues, units, c.editable) },
+    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, todo: null, items: notes("edited", c.edited_cues, units, c.editable) },
     {
       title: "Removed cues",
       hint: "They are not on the copy. Distances are on the original route.",
       open: false,
-      decide: false,
+      todo: null,
       items: notes("removed", c.removed_cues, units, false),
     },
   ].filter((list) => list.items.length > 0);

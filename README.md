@@ -2,7 +2,7 @@
 
 routekeeper compares a RideWithGPS route with a ride and shows where the rider left the route. It is meant for RUSA organizers updating a brevet route after a pre-ride.
 
-It never changes the original route. RUSA approves brevet routes, so organizers edit a copy. After comparing, routekeeper can make that copy as a new private route on your own RideWithGPS account.
+It never changes the original route. RUSA approves brevet routes, so organizers edit a copy. After comparing, routekeeper can make that copy as a new route on your own RideWithGPS account.
 
 ## Run it
 
@@ -48,14 +48,14 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 ## The edited copy
 
 - The original is only read. The copy is a new route with your chosen sections, the original's stops, and the cues that still apply.
-- RideWithGPS does not let an upload start out private. The copy has your account's default visibility for a few seconds, until routekeeper makes it private. If that fails, the page says so.
+- The copy is public unless you pick "Private" when you create it. RideWithGPS gives every upload your account's default visibility first, so for a few seconds a private copy can be visible. If the choice could not be set, the page says so. routekeeper never changes it again later.
 - Your line is put on the roads of the background map where one road clearly fits (within 18 m and in the same direction). It stays on the GPS line where the map has no road, and where two roads fit, such as a road and the bike path beside it; the page says so. "Follow the roads on the map" turns this off for a difference, and the GPS line then only has wobble up to 5 m straightened.
 - New turns get road names from the same map data (OpenStreetMap, through OpenFreeMap). They can be missing or spelled differently from the signs, so check them. Turns without a clear name say "(check road name)".
 - The roads are looked up by the browser (`frontend/src/roads/`), from the same tiles the map is drawn with. When that fails or takes over 20 seconds, the GPS line is used.
 - A stop on the way (up to 1.5 km, coming back to where it began) can be left out of a change. The page offers this where it finds one.
 - New turns get a cue without a road name. Three or more turns close together get one cue.
 - After the copy is made, a page shows what changed and what to check, and each row goes to its place on the map. It has its own address (`/?changes=<copy>`) and works again later: nothing is stored, it compares the two routes as they are then. The copy's description says which route it came from. Without that, the page asks for it.
-- On that page, cues can be kept, edited or removed. "Keep" is a note to yourself, in this browser only. Edits and removals also wait in this browser until you press "Save to the copy", which sends them to RideWithGPS. That only works on a copy made with routekeeper, never on the original, and nothing is saved if one of those cues was changed on RideWithGPS in the meantime.
+- On that page, cues can be kept, edited or removed, and new turns can be ticked off once checked. "Keep" and the ticks are notes to yourself, in this browser only. Edits and removals also wait in this browser until you press "Save to the copy", which sends them to RideWithGPS. That only works on a copy made with routekeeper, never on the original, and nothing is saved if one of those cues was changed on RideWithGPS in the meantime.
 - That page uses the distances RideWithGPS shows. They are about 0.1% longer than the ones in a comparison.
 - Trying again after a lost connection gives you the copy that was already made, for 15 minutes.
 - A change that runs through the start of a loop has to be made by hand.
