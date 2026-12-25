@@ -9,6 +9,7 @@ import { change, lengthText, type Units } from "../lib/units";
 import { placeText, sectionText, spanText } from "../lib/wording";
 import { aroundPlace, changesDrawing, type MapBase } from "../map/mapData";
 import { HelpLink } from "../guide/HelpLink";
+import { guideAddress } from "../guide/useGuide";
 import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import type { MapPlace } from "../map/rideMap";
@@ -136,6 +137,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, faile
           {changes.editable && !changes.no_cues && (
             <section aria-labelledby="add-title">
               <div className="rk-titled"><h2 id="add-title">Add Cues</h2><HelpLink to="adding-cues" /></div>
+              <p className="rk-dim">A cue goes on the cue sheet. It does not add an icon to the RideWithGPS map. <a href={guideAddress("map-icons")}>About map icons</a></p>
               <AddCues
                 copy={copy}
                 cues={changes.cues}

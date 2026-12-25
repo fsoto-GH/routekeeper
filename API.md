@@ -78,6 +78,10 @@ interface CopyRequest {
     cue: boolean;            // add a Danger cue
     icon: boolean;           // add a caution point of interest. For a personal account this is only possible while a copy is made
   }[];
+  control_icons?: {          // controls that have a cue and no point of interest: each gets one, of the type control
+    lat: number; lon: number;  // within 100 m of the new line, 422 otherwise
+    text: string;            // up to 128 characters
+  }[];
 }
 
 interface Copy {

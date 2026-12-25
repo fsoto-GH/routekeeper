@@ -84,7 +84,7 @@ describe("creating it", () => {
     const { from_m, to_m, ride_line } = difference(3);
     expect(body).toEqual({
       route: "12345678", length_m: comparison.route.length_m, name: "Lakes Loop 2", private: false, changes: [{ from_m, to_m, ride_line, on_roads: false, names: [] }],
-      crossings: [],
+      crossings: [], control_icons: comparison.route.controls.map(({ name: text, lat, lon }) => ({ lat, lon, text })),
       attempt: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
     });
   });
@@ -128,6 +128,20 @@ describe("creating it", () => {
     fireEvent.click(button("Create the copy"));
     expect(screen.getByText("Give the copy a name.")).toBeTruthy();
     expect(sent()).toHaveLength(0);
+  });
+});
+
+describe("controls without a map icon", () => {
+  it("are named before the copy is made, and sent", async () => {
+    const [lat, lon] = comparison.route.track[0];
+    const bare = (name: string, at_m: number, k: number) => ({ name, label: `${name}: Cafe`, lat: comparison.route.track[k][0], lon: comparison.route.track[k][1], at_m });
+    show({ icons: [], route: { ...comparison.route, id: "12345678", controls: [bare("Control 1", 0, 0)] } });
+    await decideAll();
+    fireEvent.click(button("Create an edited copy"));
+    await screen.findByText("This control has no icon on the RideWithGPS map, and will get one in the copy: Control 1 (0.0 km).");
+    fireEvent.click(button("Create the copy"));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((JSON.parse(String(sent()[0].init!.body)) as CopyRequest).control_icons).toEqual([{ lat, lon, text: "Control 1: Cafe" }]);
   });
 });
 

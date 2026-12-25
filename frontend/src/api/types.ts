@@ -109,6 +109,8 @@ export interface CopyRequest {
   changes: (Pick<Difference, "from_m" | "to_m" | "ride_line"> & { on_roads: boolean; names: RoadStretch[] })[];
   /** Railroad crossings to warn about. `at_m` is along the new line. */
   crossings: { at_m: number; lat: number; lon: number; text: string; cue: boolean; icon: boolean }[];
+  /** Controls that get an icon on the map of RideWithGPS, because the original has none there. */
+  control_icons: { lat: number; lon: number; text: string }[];
 }
 
 export interface CueNote {

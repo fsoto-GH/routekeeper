@@ -33,5 +33,11 @@ it("sends the chosen differences as they came", () => {
     attempt: "ab",
     changes: [{ from_m: d.from_m, to_m: d.to_m, ride_line: d.ride_line, on_roads: false, names: [] }],
     crossings: [],
+    control_icons: [],
   });
+});
+
+it("shortens the text of a control icon to what the server takes", () => {
+  const icon = { name: "A", at_m: 5, lat: 1, lon: 2, text: "x".repeat(200) };
+  expect(copyRequest("12", comparison.route, "N", [], "ab", "public", [], [icon]).control_icons).toEqual([{ lat: 1, lon: 2, text: "x".repeat(128) }]);
 });

@@ -212,7 +212,7 @@ export function ResultsScreen({ comparison, units, visible = true, onRestart, on
         reloadNote="Reload to get the map. You will need to compare again."
       />
       {/* A dialog that is open while its screen is hidden would block the one in front. */}
-      {visible && <CopyDialog state={copy} onCrossings={goToCrossings} facts={copyFacts(route.length_m, chosen, units)} onRestart={restart} />}
+      {visible && <CopyDialog state={copy} onCrossings={goToCrossings} facts={copyFacts(route.length_m, chosen, units)} units={units} onRestart={restart} />}
     </main>
   );
 }

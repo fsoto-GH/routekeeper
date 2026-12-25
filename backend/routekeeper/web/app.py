@@ -35,7 +35,7 @@ from ..geo.core import InputError
 from ..rwgps import BASE, RwgpsClient, RwgpsError
 from .changes import changes, original_of
 from .config import Settings
-from .copy import Change, Crossing, RouteChanged, draft_copy, send_copy
+from .copy import Change, ControlIcon, Crossing, RouteChanged, draft_copy, send_copy
 from .edits import Edit, NewCue, save_cues
 from .limits import BodyLimit, Once, RateLimiter
 from .present import route_summary
@@ -89,6 +89,15 @@ class CrossingIn(BaseModel):
         return Crossing(self.at_m, self.lat, self.lon, _one_line(self.text) or "Railroad tracks", self.cue, self.icon)
 
 
+class ControlIconIn(BaseModel):
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+    text: str = Field(max_length=128)
+
+    def cleaned(self) -> ControlIcon:
+        return ControlIcon(self.lat, self.lon, _one_line(self.text) or "Control")
+
+
 class CopyIn(BaseModel):
     route: str = Field(max_length=200)
     length_m: float = Field(allow_inf_nan=False)
@@ -97,6 +106,7 @@ class CopyIn(BaseModel):
     attempt: str = Field(pattern=r"^[0-9a-f]{32}$")
     changes: list[ChangeIn] = Field(min_length=1, max_length=500)
     crossings: list[CrossingIn] = Field(default=[], max_length=500)
+    control_icons: list[ControlIconIn] = Field(default=[], max_length=500)
 
 
 class RemoveIn(BaseModel):
@@ -594,7 +604,7 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
                     Change(x.from_m, x.to_m, x.ride_line, x.on_roads, [n for n in (n.cleaned() for n in x.names) if n[2]])
                     for x in wanted.changes]
                 draft = draft_copy(original, rid, wanted.length_m, name, wanted_changes, date.today(),
-                                   [x.cleaned() for x in wanted.crossings])
+                                   [x.cleaned() for x in wanted.crossings], [x.cleaned() for x in wanted.control_icons])
                 return send_copy(c, draft, name, wanted.private)
         try:
             # Runs to the end even if the visitor leaves: a half-made copy would be worse.

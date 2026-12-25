@@ -11,7 +11,7 @@ const SAVED_WITH = ["control-", "leave-"];
 /** Whether an added cue belongs to a control. */
 export const isForControl = (draftId: string) => SAVED_WITH.some((start) => draftId.startsWith(start));
 
-const NUMBERED = /^\W*(contr[oô]le?|checkpoint)\s*#?\s*\d+\b/i;
+export const NUMBERED = /^\W*(contr[oô]le?|checkpoint)\s*#?\s*\d+\b/i;
 const MENTIONED = /\b(contr[oô]le?|checkpoint)s?\b/i;
 const DEPART = /\b(depart|leave|leaving|exit|continue|proceed|return|retrace|turn (left|right|around))\b/i;
 const DIRECTION = /\b(left|right|straight|north|south|east|west|back|head|go|follow|u-?turn)\b/i;

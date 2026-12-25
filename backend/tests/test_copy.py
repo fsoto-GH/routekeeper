@@ -201,6 +201,27 @@ def test_railroad_crossings_get_a_cue_an_icon_or_both():
     assert r.status_code == 422 and "not on the new line" in r.json()["detail"] and account.new is None
 
 
+def test_controls_without_an_icon_get_one():
+    account = Account()
+    c = visitor(account)
+    icon = lambda x, y, text: {"lat": at(x, y)[0], "lon": at(x, y)[1], "text": text}
+    wanted = request_for(c)
+    before = len(account.original["points_of_interest"])
+    wanted["control_icons"] = [icon(2000, 0, " Control 7:\n Cafe & bar "), icon(2500, 0, " \t ")]
+    assert c.post("/api/copy", json=wanted).status_code == 200
+    ours = account.new["points_of_interest"][before:]
+    assert [(p["name"], p["type"]) for p in ours] == [("Control 7: Cafe & bar", "control"), ("Control", "control")]
+    assert all(haversine_m(p["lat"], p["lng"], *at(x, 0)) < 1 for p, x in zip(ours, (2000, 2500)))
+    assert not any("Control 7" in x["n"] for x in account.new["course_points"])  # only an icon
+
+    account.new = None
+    wanted.update(attempt="b" * 32, control_icons=[icon(2000, 500, "Control 7")])
+    r = c.post("/api/copy", json=wanted)
+    assert r.status_code == 422 and "not on the new line" in r.json()["detail"] and account.new is None
+    wanted.update(attempt="c" * 32, control_icons=[icon(2000, 0, "x" * 129)])
+    assert c.post("/api/copy", json=wanted).status_code == 400
+
+
 def test_a_crossing_is_put_on_the_right_pass():
     from routekeeper.web.copy import Crossing, _crossing_cues
     track = route_json([(0, 0), (5000, 0), (0, 0)])["track_points"]

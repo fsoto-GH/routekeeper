@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Difference, LatLon } from "../api/types";
 import { comparison } from "../test/fixture";
-import { newLine, suggestions } from "./copyCrossings";
+import { controlIcons, newLine, suggestions } from "./copyCrossings";
 import { lineLength } from "./geo";
 
 const at = (x: number, y = 0): LatLon => [42.5 + y / 111_195, -88.5 + x / (111_195 * Math.cos((42.5 * Math.PI) / 180))];
@@ -44,4 +44,24 @@ it("names a crossing by its place, and each time the route comes by apart", () =
   const [first, second] = ids([crossing(1000, at(1000)), crossing(8000, at(1000))]);
   expect(first).not.toBe(second);
   expect(ids([crossing(1200, at(1000)), crossing(8300, at(1000))])).toEqual([first, second]);
+});
+
+describe("icons for controls", () => {
+  const control = (name: string, x: number, label = `${name}: Cafe`, y = 0) => ({ name, label, lat: at(x, y)[0], lon: at(x, y)[1], at_m: x });
+  const icon = (type: string, x: number, text = "") => ({ type, text, lat: at(x)[0], lon: at(x)[1] });
+  const names = (controls: ReturnType<typeof control>[], icons: ReturnType<typeof icon>[] = []) =>
+    controlIcons(line, { route: { ...route, controls }, icons }).map((c) => [c.name, Math.round(c.at_m), c.text]);
+
+  it("go to the ones without any, at their place on the new line", () => {
+    expect(names([control("Control 1", 1000), control("Control 2", 6000)])).toEqual([["Control 1", 1000, "Control 1: Cafe"], ["Control 2", 7000, "Control 2: Cafe"]]);
+  });
+
+  it("are left out where the control or another icon has one, or the control is not on the new line", () => {
+    const controls = [control("A", 1000), control("B", 2000), control("C", 3500), control("D", 6000), control("E", 8000), control("F", 9000, "F", 100)];
+    expect(names(controls, [icon("control", 1400), icon("food", 2100), icon("generic", 6400, "Control 4"), icon("food", 8200)]).map(([n]) => n)).toEqual(["E"]);
+  });
+
+  it("are one for a start and finish in the same place, and never without a name", () => {
+    expect(names([{ ...control("Control", 1000, " - "), at_m: 1000 }, control("Control 9", 1050)])).toEqual([["Control", 1000, "Control"]]);
+  });
 });

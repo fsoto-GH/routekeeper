@@ -1,6 +1,8 @@
 import type { Comparison, Difference, LatLon } from "../api/types";
 import type { Crossing } from "../roads/crossings";
+import { CONTROL, NUMBERED } from "./controlCues";
 import { lineLength, metresBetween, stretchOf } from "./geo";
+import { placeAt } from "./onRoute";
 import { aboutRails, ANY_WARNING_M, covers, SAME_CROSSING_M, TRACKS, TRACKS_DIAGONAL } from "./railCues";
 
 /** The line that the copy will have, close enough to find places on it. */
@@ -77,4 +79,32 @@ export function suggestions(crossings: Crossing[], line: NewLine, { cues, icons,
     const text = cue && aboutRails(cue.text) && cue.text.length <= 60 ? cue.text.replace(/\s+/g, " ") : diagonal ? TRACKS_DIAGONAL : TRACKS;
     return [{ id: `rail-${spot}-${time}`, at_m, lat: at[0], lon: at[1], text, ...wants }];
   });
+}
+
+/** A control that has a cue, but no icon on the map of RideWithGPS. */
+export interface ControlIcon {
+  name: string;
+  /** Along the new line. */
+  at_m: number;
+  lat: number;
+  lon: number;
+  text: string;
+}
+
+const SAME_CONTROL_M = 500; // the same as on the server
+const ON_LINE_M = 60;
+
+/** The controls of the original that get an icon in the copy, because that is only possible while a route is created. */
+export function controlIcons(line: NewLine, { icons, route }: Pick<Comparison, "icons" | "route">): ControlIcon[] {
+  const out: ControlIcon[] = [];
+  for (const { name, label, lat, lon, at_m: before } of route.controls) {
+    const at: LatLon = [lat, lon];
+    const at_m = line.place(before);
+    if (at_m === null || metresBetween(at, placeAt(route.track, route.length_m, before)) > ON_LINE_M) continue;
+    // One icon in a place: another kind of icon close by could cost the control its place on the cue sheet.
+    const taken = icons.some((p) => metresBetween(at, [p.lat, p.lon]) < (p.type === "control" || NUMBERED.test(p.text) ? SAME_CONTROL_M : ICON_ROOM_M));
+    if (taken || out.some((p) => metresBetween(at, [p.lat, p.lon]) < ICON_ROOM_M)) continue;
+    out.push({ name, at_m, lat, lon, text: /[\p{L}\d]/u.test(label) ? label : CONTROL });
+  }
+  return out;
 }

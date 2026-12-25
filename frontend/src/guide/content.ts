@@ -9,7 +9,7 @@ import { HANDBOOK_LEAVING, PERMANENT_CONTROLS } from "../lib/rusa";
 export type SectionId =
   | "how-it-works" | "route-and-ride" | "connecting"
   | "differences" | "deciding" | "the-map"
-  | "creating" | "railroad-crossings"
+  | "creating" | "railroad-crossings" | "map-icons"
   | "checking" | "cues" | "controls" | "adding-cues" | "coming-back"
   | "accuracy" | "limits" | "problems";
 
@@ -156,6 +156,7 @@ A change that runs through the start of a loop has to be made by hand on RideWit
 - the line of the original with your changes
 - the cues that still apply, and new cues for the turns on your line, with road names from the map
 - the controls and other points of interest of the original
+- a [map icon](#guide/map-icons) for each control that has none
 
 #### Who Can See It
 
@@ -174,20 +175,33 @@ Making a copy can take up to a minute. If no answer comes, look at your routes o
 
 Pick a crossing to see it on the map. Tick the ones that should get a warning in the copy. When you change a decision, it looks again and keeps your ticks.
 
-#### Cue or Map Icon
-
-RideWithGPS has two kinds of warnings:
-
-- A cue is on the cue sheet, and a GPS device can announce it. It is not an icon on the map of RideWithGPS.
-- A point of interest is the icon on that map.
-
-Tick crossings before you create the copy to add both. Afterwards you can only add or remove the cue here, because RideWithGPS does not let other programs change the map icons of a personal account's route. The new icons are listed under **New** Map Icons, so you can look at each one.
-
-Within 160 m of a control you only get the cue, so that the icon cannot push the control off the cue sheet.
+Tick crossings before you create the copy to get both a cue and a [map icon](#guide/map-icons). Afterwards only the cue can be added here. Within 160 m of a control you only get the cue, so that the icon cannot push the control off the cue sheet.
 
 #### What Is Left Out
 
 Bridges and tunnels, and tracks that run along the road. Tracks at less than 45 degrees to the road are called diagonal, because they can catch a wheel. The map can be wrong or out of date, so check each place.
+`,
+      },
+      {
+        id: "map-icons",
+        title: "Cues and Map Icons",
+        summary: "Why a cue has no icon on the map, and how to get one.",
+        keywords: "poi point of interest icon control caution railroad organization club account personal ridewithgps",
+        body: `
+RideWithGPS keeps two separate things:
+
+- A cue is on the cue sheet, and a GPS device can announce it. It is not an icon on the map of RideWithGPS.
+- A point of interest is the icon on that map.
+
+routekeeper can only add icons while it creates a copy, because RideWithGPS does not let other programs change them later on the route of a personal account. The copy gets:
+
+- every icon of the original
+- an icon for each control that has a cue but no icon close by. The window where you create the copy names them.
+- an icon for each [railroad crossing](#guide/railroad-crossings) that you tick
+
+A control with another icon within 160 m gets none, so that there are never two in one place. The new icons are listed under **New** Map Icons on the page of the copy.
+
+To add, move or remove an icon after that, edit the copy on RideWithGPS.
 `,
       },
     ],
@@ -214,7 +228,7 @@ If you edit the copy on RideWithGPS, press **Edited it there? Read it again** to
         summary: "What the lists mean, and how to edit, remove and save.",
         keywords: "check new cues wrong reworded removed keep edit undo save missing controls",
         body: `
-- **Missing** Controls are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. Their map icon can only be added on RideWithGPS.
+- **Missing** Controls are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. That does not bring back their [map icon](#guide/map-icons).
 - **New** Cues are not on the original. Check each one. Pick it to edit or remove it.
 - **New** Map Icons are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
 - **Check** Cues are old cues right where the route changes, so they may be wrong now. **Keep**, **Edit** or **Remove** each.
@@ -242,7 +256,7 @@ Cues can only be changed here on a copy that routekeeper made.
 - **Add a Control cue** is for a control that is only an icon on the map. The text comes from the icon.
 - **Add how to leave** puts your own words right after the control, such as "Left from store".
 
-A turn or an instruction within 160 m after the control counts as how to leave. The finish does not need one. A new cue stays in this list, and nothing is saved until you save the copy.
+A turn or an instruction within 160 m after the control counts as how to leave. The finish does not need one. A new cue stays in this list, and nothing is saved until you save the copy. It does not add a [map icon](#guide/map-icons).
 
 This only looks at whether the cues are there. Check yourself that the text is right, such as the address, what to photograph, and the time limits.
 `,
@@ -253,6 +267,8 @@ This only looks at whether the cues are there. Check yourself that the text is r
         summary: "Put a cue anywhere on the copy.",
         keywords: "new cue hazard gravel store food control warning click map distance symbol",
         body: `
+A cue goes on the cue sheet. It does not add a [map icon](#guide/map-icons).
+
 1. Press **Add** next to **Custom Cues**.
 2. Click the route on the map, or type the distance.
 3. Write the text and pick a symbol, then press **Add**.

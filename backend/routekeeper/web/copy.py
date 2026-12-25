@@ -28,6 +28,7 @@ STEP_M = 25.0           # but points stay this close together, for elevation and
 ON_ROAD_M = 1.0         # a line from the road map only loses points it does not need
 JOIN_M = 100.0          # a change must start and end this close to the route
 CROSSING_M = 60.0       # a railroad crossing has to be on the new line
+ICON_M = 100.0          # RideWithGPS only attaches a stop to the route this close to it
 DRIFT_M = 300.0         # how far off a distance measured by the page can be
 CLOSER = 0.05
 DESCRIPTION_MAX = 16_000
@@ -52,6 +53,14 @@ class Crossing:
     text: str
     cue: bool
     icon: bool
+
+
+@dataclass
+class ControlIcon:
+    """A control that only has a cue. Icons can only be added while a route is created."""
+    lat: float
+    lon: float
+    text: str
 
 
 @dataclass
@@ -158,7 +167,7 @@ def _crossing_cues(track: Sequence[dict], crossings: Sequence[Crossing]) -> list
 
 
 def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: Sequence[Change], today: date,
-               crossings: Sequence[Crossing] = ()) -> Draft:
+               crossings: Sequence[Crossing] = (), control_icons: Sequence[ControlIcon] = ()) -> Draft:
     track = route["track_points"]
     along = track_along(track)
     if abs(float(along[-1]) - length_m) > 1.0:
@@ -180,6 +189,11 @@ def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: 
     if crossings:
         cues.cues = sorted([*cues.cues, *_crossing_cues(splice.track, crossings)], key=lambda c: c["i"])
     stops = _stops(route) + [{"name": c.text, "type": "caution", "description": "", "lat": c.lat, "lon": c.lon} for c in crossings if c.icon]
+    new_lat, new_lon = (np.array([p[k] for p in splice.track], dtype=float) for k in ("y", "x"))
+    for c in control_icons:
+        if float(haversine_m(c.lat, c.lon, new_lat, new_lon).min()) > ICON_M:
+            raise InputError("one of the controls is not on the new line")
+        stops.append({"name": c.text, "type": "control", "description": "", "lat": c.lat, "lon": c.lon})
     return Draft(splice, cues, stops, _gpx(name, splice.track, stops),
                  _describe(route, route_id, ordered, today))
 

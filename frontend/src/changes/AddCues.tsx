@@ -218,7 +218,7 @@ function railText(search: unknown, all: number, missing: number, length_m: numbe
   if (!Array.isArray(search)) return loadText(length_m);
   if (!missing) return nothingText(all, "a cue");
   const have = all - missing;
-  return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them. A cue is on the cue sheet, not on the RideWithGPS map.`;
+  return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them.`;
 }
 
 interface RowProps {

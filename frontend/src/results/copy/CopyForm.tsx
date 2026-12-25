@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { Visibility } from "../../api/types";
+import type { ControlIcon } from "../../lib/copyCrossings";
 import { MAX_NAME } from "../../lib/copyRequest";
+import { distance, type Units } from "../../lib/units";
 import type { CopyState } from "./useCopy";
 import type { CopyCrossings } from "./useCopyCrossings";
 
@@ -13,13 +15,14 @@ interface Props {
   state: CopyState;
   account: string | null;
   facts: string;
+  units: Units;
   onCancel: () => void;
   /** Go to the list of railroad crossings. */
   onCrossings: () => void;
   onRestart: () => void;
 }
 
-export function CopyForm({ state, account, facts, onCancel, onCrossings, onRestart }: Props) {
+export function CopyForm({ state, account, facts, units, onCancel, onCrossings, onRestart }: Props) {
   const { name, setName, visibility, setVisibility, busy, problem, submit } = state;
   const input = useRef<HTMLInputElement>(null);
   const [nameless, setNameless] = useState(false);
@@ -70,6 +73,7 @@ export function CopyForm({ state, account, facts, onCancel, onCrossings, onResta
       </fieldset>
       <p>{facts}</p>
       <CrossingsNote crossings={state.crossings} locked={busy} onCrossings={onCrossings} />
+      {state.crossings.controls.length > 0 && <p>{iconsText(state.crossings.controls, units)}</p>}
       <p className="rk-dim">
         It will be a new route on your RideWithGPS account{account && ` (${account})`}. The original stays as it is.
       </p>
@@ -93,6 +97,13 @@ export function CopyForm({ state, account, facts, onCancel, onCrossings, onResta
       </p>
     </form>
   );
+}
+
+/** Which controls get an icon that the original does not have. */
+function iconsText(controls: ControlIcon[], units: Units): string {
+  const names = controls.map((c) => `${c.name} (${distance(c.at_m, units)} ${units})`);
+  const [one, last] = [names.length === 1, names.pop()];
+  return `${one ? "This control has" : "These controls have"} no icon on the RideWithGPS map, and will get one in the copy: ${names.length ? `${names.join(", ")} and ` : ""}${last}.`;
 }
 
 /** What the copy will warn about. Map icons cannot be added later, so this is the last moment to look. */

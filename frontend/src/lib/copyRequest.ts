@@ -1,5 +1,5 @@
 import type { Comparison, CopyRequest, Difference, Visibility } from "../api/types";
-import type { Suggestion } from "./copyCrossings";
+import type { ControlIcon, Suggestion } from "./copyCrossings";
 
 export const MAX_NAME = 128;
 const SUFFIX = " (edited)";
@@ -17,7 +17,7 @@ export function newAttempt(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function copyRequest(routeId: string, route: Comparison["route"], name: string, chosen: Difference[], attempt: string, visibility: Visibility = "public", crossings: Suggestion[] = []): CopyRequest {
+export function copyRequest(routeId: string, route: Comparison["route"], name: string, chosen: Difference[], attempt: string, visibility: Visibility = "public", crossings: Suggestion[] = [], controls: ControlIcon[] = []): CopyRequest {
   return {
     route: routeId,
     length_m: route.length_m,
@@ -28,5 +28,6 @@ export function copyRequest(routeId: string, route: Comparison["route"], name: s
       from_m, to_m, ride_line, on_roads, names: road_names.filter((n) => n.name.length <= MAX_NAME),
     })),
     crossings: crossings.map(({ at_m, lat, lon, text, cue, icon }) => ({ at_m, lat, lon, text, cue, icon })),
+    control_icons: controls.map(({ lat, lon, text }) => ({ lat, lon, text: cut(text, MAX_NAME) })),
   };
 }

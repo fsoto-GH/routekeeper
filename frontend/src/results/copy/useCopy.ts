@@ -110,7 +110,7 @@ export function useCopy(comparison: Comparison, chosen: Difference[], onMade: (c
     setBusy(true);
     setProblem(null);
     try {
-      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt()), visibility, crossings.chosen));
+      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt()), visibility, crossings.chosen, crossings.controls));
       attempt.current = null;
       setMade({ copy, key });
       setOpen(false);
