@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { LOGIN_TAB_URL } from "../api/client";
 import type { Changes, LatLon, Section, Visibility } from "../api/types";
-import { checkLists } from "../lib/checks";
+import { checkLists, newWarnings } from "../lib/checks";
 import type { CopyRef } from "../lib/copyAddress";
 import { boundsOf } from "../lib/geo";
 import { passesOf, placeAt } from "../lib/onRoute";
@@ -11,6 +11,7 @@ import { aroundPlace, changesDrawing, type MapBase } from "../map/mapData";
 import { HelpLink } from "../guide/HelpLink";
 import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
+import type { MapPlace } from "../map/rideMap";
 import { useNameHints } from "../roads/useNameHints";
 import { AddCues, type Placing } from "./AddCues";
 import { CueCard } from "./CueCard";
@@ -23,6 +24,8 @@ interface Props {
   onChanges: (changes: Changes) => void;
   /** The copy was made a moment ago. */
   made: boolean;
+  /** RideWithGPS did not take all cues when it was made. */
+  cuesLost: boolean;
   /** What it could not be made just now. */
   failed: Visibility | null;
   units: Units;
@@ -33,12 +36,12 @@ interface Props {
 }
 
 /** By number and key, because reading the copy again makes new objects. */
-type Shown = { section: number } | { item: string } | { place: string; at: LatLon } | null;
+type Shown = { section: number } | { item: string; at: LatLon } | { place: string; at: LatLon } | null;
 
 /** The place of the cue that is being added, as something the map shows. */
 const PLACING = "placing";
 
-export function ChangesView({ copyRef, changes, onChanges, made, failed, units, busy, problem, onReload, back }: Props) {
+export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, failed, units, busy, problem, onReload, back }: Props) {
   const { copy, original, sections } = changes;
   const [shown, setShown] = useState<Shown>(null);
   const [viewKey, setViewKey] = useState(0);
@@ -46,10 +49,14 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
   const edits = useCueEdits(copyRef, changes, onChanges, onReload);
   const hints = useNameHints(copy, changes.new_cues);
   const lists = useMemo(() => checkLists(changes, units, hints), [changes, units, hints]);
-  const base = useMemo<MapBase>(() => ({ route: copy, rideLines: [] }), [copy]);
+  const base = useSameBase(changes);
   const drawing = useMemo(() => changesDrawing(copy, sections), [copy, sections]);
+  const places = useMemo(() => newWarnings(lists).map((i): MapPlace => ({ key: i.key, at: i.at, label: `New warning, ${i.place} ${i.text}`, on: true })), [lists]);
   const section = (shown && "section" in shown && sections.find((s) => s.n === shown.section)) || null;
-  const item = (shown && "item" in shown && lists.flatMap((l) => l.items).find((i) => i.key === shown.item)) || null;
+  const items = lists.flatMap((l) => l.items);
+  // A cue that was edited has another key, but it is still at the same place.
+  const item = (shown && "item" in shown && (items.find((i) => i.key === shown.item)
+    ?? items.find((i) => i.cue && i.at[0] === shown.at[0] && i.at[1] === shown.at[1]))) || null;
   const looked: LatLon | null = item?.at ?? (shown && "place" in shown ? shown.at : null);
   const at_m = placing?.m ?? null;
   const placed = useMemo(() => (at_m === null ? null : placeAt(copy.track, copy.length_m, at_m)), [copy, at_m]);
@@ -75,6 +82,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
   };
   const legend: LegendItem[] = [["route", "Same as the original"]];
   if (sections.length) legend.push(["use", "New in the copy"], ["removed", "Only on the original"]);
+  if (places.length) legend.push(["rail", "New warning"]);
   const cueLists = changes.no_cues ? [] : lists;
 
   return (
@@ -96,6 +104,9 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
           {changes.no_cues && (
             <p role="alert" className="rk-alert">This copy has no cue sheet. Add the cues on RideWithGPS.</p>
           )}
+          {cuesLost && !changes.no_cues && (
+            <p role="alert" className="rk-alert">RideWithGPS may not have taken all cues of this copy. Compare its cue sheet with the original, or make another copy.</p>
+          )}
           <section aria-labelledby="sections-title">
             <div className="rk-titled"><h2 id="sections-title">What changed</h2><HelpLink to="checking" /></div>
             {sections.length === 0 && <p className="rk-dim">The line is the same as the original.</p>}
@@ -115,7 +126,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
                   shown={item?.key ?? null}
                   drafts={edits.drafts}
                   locked={edits.saving}
-                  onShow={(i) => show({ item: i.key })}
+                  onShow={(i) => show({ item: i.key, at: i.at })}
                   onDraft={edits.set}
                 />
               ))}
@@ -169,6 +180,8 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
         selected={section?.n ?? null}
         view={view}
         spot={spot}
+        places={places}
+        onPick={(key) => show({ item: key, at: places.find((p) => p.key === key)!.at })}
         markLabels={Object.fromEntries(sections.map((s) => [s.n, `Change ${s.n}: ${spanText(s, units)}`]))}
         label={section ? `Map of change ${section.n}` : item ? `Map of ${[item.place, item.text].filter(Boolean).join(" ")}` : spot ? "Map of a place on the copy" : "Map of the whole copy"}
         units={units}
@@ -180,6 +193,14 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
       />
     </main>
   );
+}
+
+/** What the map is built from. The same one while the line is the same, or each save would load the map again. */
+function useSameBase({ copy, sections }: Changes): MapBase {
+  const same = JSON.stringify([copy.length_m, copy.track, copy.controls, sections]);
+  const kept = useRef({ same, base: { route: copy, rideLines: [] } as MapBase });
+  if (kept.current.same !== same) kept.current = { same, base: { route: copy, rideLines: [] } };
+  return kept.current.base;
 }
 
 function SectionRow({ s, selected, units, onSelect }: { s: Section; selected: boolean; units: Units; onSelect: () => void }) {

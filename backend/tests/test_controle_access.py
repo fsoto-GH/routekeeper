@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from routekeeper.compare import compare
+from routekeeper.geo.deviations import controle_points
 from routekeeper.geo.splice import Replacement, splice_track
 
 from synth import PROJ, ride, route_json
@@ -68,3 +69,11 @@ def test_shop_at_the_controle_is_still_a_stop():
     _, a = compared([(0, 0), (12000, 0)], [(0, 0), (6000, 0), (6000, 150), (6000, 0), (12000, 0)], (6000, 0))
     assert [d.kind for d in a.deviations] == ["controle"]
     assert a.coverage_pct > 98
+
+
+def test_stops_without_a_place_and_the_other_name_of_their_kind():
+    route = route_json([(0, 0), (1000, 0)], pois=[
+        {"name": "Shell", "poi_type_name": "Control", "lat": 41.95, "lng": -87.7}, {"name": "Control 9", "lat": 41.95, "lng": None}])
+    route["course_points"] = [{"t": "Control", "n": "Control 3", "y": 41.95, "x": None}]
+    found = controle_points(route)
+    assert len(found) == 3 and found[0].tolist() == [41.95, -87.7]  # that one, the start and the finish

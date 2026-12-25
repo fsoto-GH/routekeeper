@@ -123,6 +123,10 @@ class _Step:
     back: np.ndarray
 
 
+# A long skipped part must not cost more than leaving the rest of the ride unmatched.
+MOST_COST = 100.0
+
+
 def _viterbi(route: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> MatchResult:
     seg_xy = [route.proj.to_xy(s[:, 0], s[:, 1]) for s in ride.segments]
     all_xy = np.vstack(seg_xy)
@@ -172,14 +176,14 @@ def _viterbi(route: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> MatchR
                     # least the straight-line jump; prefer the nearest such.
                     cost = -np.maximum(0.0, r - a) / opt.beta_m - a / 1e5
                 else:
-                    cost = -np.abs(a - r) / opt.beta_m
+                    cost = -np.minimum(np.abs(a - r) / opt.beta_m, MOST_COST)
                 cost[a < -opt.back_tol_m] = NEG
                 trans[on_p] = cost
             off_p = np.flatnonzero((prev.kind == OFF) & (prev.idx >= 0))
             if len(off_p):
                 a = route.advance(prev.idx[off_p][:, None], c[None, :])
                 offd = prev.offd[off_p][:, None] + r
-                cost = -opt.join_cost - np.maximum(0.0, a - 2 * offd - 200.0) / opt.beta_m
+                cost = -opt.join_cost - np.minimum(np.maximum(0.0, a - 2 * offd - 200.0) / opt.beta_m, MOST_COST)
                 cost[a < -opt.rejoin_back_tol_m] = NEG
                 trans[off_p] = cost
             free_p = np.flatnonzero((prev.kind == OFF) & (prev.idx < 0))
@@ -237,6 +241,7 @@ def _viterbi(route: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> MatchR
 # Finding the direction from samples of the ride.
 SAMPLES, SAMPLE_POINTS = 8, 120
 CLEAR = 60.0  # a sample's log-likelihood difference that leaves no doubt
+EVEN = 10.0   # less than this between the two directions is noise
 
 
 def _direction(fwd: PreparedRoute, rev: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> Optional[bool]:
@@ -274,4 +279,5 @@ def match_ride(route_lats, route_lons, ride: CleanRide, options: Optional[MatchO
         return _viterbi(fwd if forward else rev, ride, opt)
     a = _viterbi(fwd, ride, opt)
     b = _viterbi(rev, ride, opt)
-    return a if a.loglik >= b.loglik else b
+    # There and back on one road fits both ways, and then nearly everyone rode it in the route's direction.
+    return a if a.loglik >= b.loglik - EVEN else b

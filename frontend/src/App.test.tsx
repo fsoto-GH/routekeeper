@@ -213,6 +213,73 @@ describe("results", () => {
   });
 });
 
+describe("the way back to a comparison", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/"));
+  const header = () => within(screen.getByRole("banner"));
+  const decided = () => screen.getByText("1 of 2 left to decide. The original stays as it is.");
+
+  it("keeps the decisions when a new comparison is started", async () => {
+    const heading = await openResults();
+    fireEvent.click(button("Use my line"));
+    fireEvent.click(header().getByRole("button", { name: "New comparison" }));
+    expect(button("Compare")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Lakes Loop" })).toBeNull();
+    fireEvent.click(button("Back to the comparison"));
+    expect(decided()).toBeTruthy();
+    expect(document.activeElement === heading).toBe(true);
+  });
+
+  it("follows the browser's Back and Forward, also with the guide open", async () => {
+    await openResults();
+    fireEvent.click(button("Use my line"));
+    const results: unknown = window.history.state;
+    fireEvent.click(header().getByRole("button", { name: "Guide" }));
+    fireEvent.popState(window); // to the guide
+    expect(decided()).toBeTruthy();
+    window.history.replaceState(null, "", "/");
+    fireEvent.popState(window);
+    expect(button("Compare")).toBeTruthy();
+    window.history.replaceState(results, "", "/");
+    fireEvent.popState(window);
+    expect(decided()).toBeTruthy();
+  });
+
+  it("begins with no decisions when another ride is compared", async () => {
+    const { route } = comparison;
+    await openResults();
+    fireEvent.click(button("Use my line"));
+    fireEvent.click(header().getByRole("button", { name: "New comparison" }));
+    answers["/api/compare"] = () => json({ ...comparison, route: { ...route, name: "Another ride" } });
+    fireEvent.click(button("GPX or FIT file"));
+    fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [new File(["ride"], "b.fit")] } });
+    await waitFor(() => expect(button("Compare").disabled).toBe(false));
+    fireEvent.click(button("Compare"));
+    await screen.findByRole("heading", { level: 1, name: "Another ride" });
+    expect(screen.getByText(/^2 of 2 left to decide/)).toBeTruthy();
+  });
+
+  it("warns before the page is closed, once something is decided", async () => {
+    const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    await openResults();
+    expect(leaving()).toBe(false);
+    fireEvent.click(button("Use my line"));
+    expect(leaving()).toBe(true);
+  });
+});
+
+it("offers to connect again when a comparison says the sign-in is gone", async () => {
+  answers["/api/session"] = session({ connected: true });
+  answers["/api/rides?page=1"] = () => json({ rides: [{ id: "7", name: "Ride 7", date: "2026-04-11", length_m: 42300 }], next_page: null });
+  answers["/api/compare"] = () => json({ detail: "Connect RideWithGPS to use one of your rides." }, 401);
+  render(<App />);
+  fireEvent.click(await screen.findByText("Ride 7"));
+  fireEvent.change(screen.getByLabelText(/link or route number/), { target: { value: "12345678" } });
+  answers["/api/session"] = session({});
+  fireEvent.click(button("Compare"));
+  await screen.findByText("Connect RideWithGPS to use one of your rides.");
+  expect(await screen.findByRole("button", { name: "Connect RideWithGPS" })).toBeTruthy();
+});
+
 it("only says so in a tab that was opened to sign in", async () => {
   vi.resetModules();
   window.history.replaceState(null, "", "/?signin=done");

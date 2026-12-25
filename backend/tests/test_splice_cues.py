@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from routekeeper.geo.clean import clean_ride
+from routekeeper.geo.core import haversine_m
 from routekeeper.geo.cues import draft_cues, for_rwgps, remap_cues
 from routekeeper.geo.deviations import analyse
 from routekeeper.geo.match import match_ride
@@ -16,6 +17,11 @@ def _cue_at(track, along, dist, **extra):
     i = int(min(range(len(along)), key=lambda k: abs(along[k] - dist)))
     p = track[i]
     return {"i": i, "x": p["x"], "y": p["y"], "d": float(along[i]), **extra}
+
+
+def track_place(track, m):
+    along = track_along(track)
+    return [float(np.interp(m, along, [p[k] for p in track])) for k in ("y", "x")]
 
 
 @pytest.fixture
@@ -129,3 +135,65 @@ def test_a_name_has_to_cover_half_of_the_stretch():
     assert road_at([(0, 30, "A"), (30, 50, "B"), (50, 80, "A")], 0, 100) == "A"
     assert _burst_text([0, 10, 20], names) == "3 turns close together to B"
     assert _burst_text([300, 310, 320], names) == "3 turns close together (check road names)"
+
+
+ORTH = "Orth Road"
+
+
+def _kept_near_the_first_turn(setup, before_m, text, kind="Left", named=True):
+    """The drafts at the first corner (4000 m, left) when the route has a cue some way before it."""
+    track, _, rep = setup
+    along = track_along(track)
+    cue = _cue_at(track, along, 4000 - before_m, t=kind, n=text)
+    sp = splice_track(track, [rep])
+    res = remap_cues([cue], track, sp, names=[[(0, 450, ORTH)]] if named else [])
+    assert [c["n"] for c in res.cues if not c.get("draft")] == [text]
+    return [d for d in res.drafts if abs(d["d"] - 4000) < 60]
+
+
+def test_a_new_turn_gets_its_cue_beside_one_for_another_turn(setup):
+    # Another road, the other way, or no way to tell: an extra cue is easy to remove, a missing one is not.
+    assert len(_kept_near_the_first_turn(setup, 50, "Turn left onto Main St")) == 1
+    assert len(_kept_near_the_first_turn(setup, 20, "Turn right onto Main St", "Right")) == 1
+    assert len(_kept_near_the_first_turn(setup, 20, "Turn left onto Main St")) == 1
+    assert len(_kept_near_the_first_turn(setup, 50, "Left", named=False)) == 1
+
+
+def test_a_cue_for_the_same_turn_is_not_doubled(setup):
+    assert _kept_near_the_first_turn(setup, 20, "Left", named=False) == []
+    assert _kept_near_the_first_turn(setup, 50, f"Turn left onto {ORTH}") == []
+
+
+def test_a_line_that_turns_back_says_so():
+    # A leg out and back: right onto it, around, and right again.
+    track = route_json([(0, 0), (6000, 0)])["track_points"]
+    lat, lon = route_latlon([(3000, 0), (3000, -800), (3000, 0)], spacing=25.0)
+    turns = draft_cues(splice_track(track, [Replacement(3000, 3000, np.c_[lat, lon].tolist())]))
+    assert [d["n"] for d in turns if d["t"] == "Generic"] == ["Turn around"], turns
+    back = next(d for d in turns if d["n"] == "Turn around")
+    assert back["d"] == pytest.approx(3800, abs=30)
+    assert len(turns) == 3
+
+
+def test_two_changes_that_meet_at_a_corner_give_it_one_cue():
+    track = route_json([(0, 0), (6000, 0)])["track_points"]
+    path = lambda *places: np.c_[route_latlon(places, spacing=25.0)].tolist()
+    one = Replacement(1000, 2000, path((1000, 0), (1000, 500), (2000, 500), (2000, 0)))
+    two = Replacement(2000, 3000, path((2000, 0), (2600, 0), (2600, -500), (3000, -500), (3000, 0)))
+    meet = 2000.0  # the first comes down onto the route here, and the second goes on along it
+    drafts = draft_cues(splice_track(track, [one, two]), names=[[], [(-20, 600, "Main St")]])
+    assert drafts[0]["d"] == pytest.approx(1000, abs=5)  # at the corner, and not at the first new point
+    here = [d for d in drafts if haversine_m(d["y"], d["x"], *track_place(track, meet)) < 40]
+    assert [d["n"] for d in here] == ["Turn left onto Main St"], drafts
+
+
+def test_names_keep_their_place_on_a_change_that_goes_far():
+    # 85 km east, then far north: on a plane around the route the metres are not quite real ones.
+    track = [{"x": -88.0, "y": 40.0}, {"x": -88.0, "y": 40.001}, {"x": -87.0, "y": 41.5}, {"x": -87.0, "y": 41.501}]
+    line = [[40.001, -88.0 + k / 1000] for k in range(1001)] + [[40.001 + 1.499 * k / 1500, -87.0] for k in range(1, 1501)]
+    along = track_along(track)
+    sp = splice_track(track, [Replacement(float(along[1]), float(along[2]), line)])
+    east = sum(float(haversine_m(40.001, -88.0 + k / 1000, 40.001, -87.999 + k / 1000)) for k in range(1000))
+    turns = draft_cues(sp, names=[[(0, east - 5, "Main St"), (east - 5, east + 95, "Oak St")]])
+    turn = next(d for d in turns if haversine_m(d["y"], d["x"], 40.001, -87.0) < 100)
+    assert turn["n"] == "Turn left onto Oak St"

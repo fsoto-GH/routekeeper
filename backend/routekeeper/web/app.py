@@ -402,14 +402,20 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
     # ── Comparing ──
 
     @asynccontextmanager
-    async def turn():
-        """Heavy work takes turns.  Too many waiting is refused at once."""
+    async def turn(request: Request):
+        """Heavy work takes turns.  Too many waiting is refused at once, and who leaves gives up the place."""
         nonlocal waiting
         if waiting >= s.compare_waiting:
             raise HTTPException(503, "Too many comparisons are running. Try again in a minute.", {"Retry-After": "60"})
         waiting += 1
         try:
-            await busy.acquire()
+            got = False
+            while not got:
+                with anyio.move_on_after(1):
+                    await busy.acquire()
+                    got = True
+                if not got and await request.is_disconnected():
+                    raise HTTPException(499, "The visitor has left.")
         finally:
             waiting -= 1
         try:
@@ -433,10 +439,10 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
             if trip_id and not session and not s.personal:
                 raise HTTPException(401, "Connect RideWithGPS to use one of your rides.")
             if any((f.size or 0) > s.max_file_bytes for f in uploads):
-                raise HTTPException(413, f"Each file can be up to {s.max_file_bytes // 1_000_000} MB.")
+                raise HTTPException(413, f"Each file can be up to {s.max_file_bytes // 1_000_000} MB. A FIT file is much smaller than a GPX file.")
             files = [((f.filename or "").replace("\\", "/").rsplit("/", 1)[-1][:120], await f.read()) for f in uploads]
 
-        async with turn():
+        async with turn(request):
             try:
                 if await request.is_disconnected():
                     return Response(status_code=499)
@@ -499,7 +505,7 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
             if not oid:
                 raise InputError("that route does not say which route it was copied from. Add the link of the original")
             return read_route(oid, session, request), oid, copy
-        async with turn():
+        async with turn(request):
             try:
                 before, oid, copy = await anyio.to_thread.run_sync(read)
                 return await until_gone(request, changes, before, oid, copy, cid)
@@ -556,6 +562,9 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
         try:
             now = await read_changes(request, session, wanted.copy_id, wanted.original)
         except HTTPException:
+            now = None
+        except Exception:
+            log.exception("reading a copy again failed")
             now = None
         return JSONResponse({"changes": now})
 

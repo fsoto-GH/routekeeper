@@ -79,6 +79,7 @@ function mainText(d: Difference, units: Units): string {
 
 /** What did not go onto a road, or why nothing did. */
 export function roadsText(d: Difference, roads: RoadAnswer | undefined, follows: boolean, units: Units): string | null {
+  if (d.ride_m < SHORT_M) return null; // hardly a line, such as the join after a skipped part
   if (roads === "failed") return "The road map could not be loaded, so this stays on your GPS line.";
   if (roads === "unclear") return "No road on the map clearly fits, so this stays on your GPS line.";
   if (!roads || !follows) return null;

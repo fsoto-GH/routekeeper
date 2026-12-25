@@ -25,6 +25,8 @@ const MAYBE_MADE =
 function problemOf(error: unknown): CopyProblem {
   if (!(error instanceof ApiError)) return { kind: "uncertain", message: MAYBE_MADE };
   if (error.status === 409) return { kind: "changed", message: messageOf(error) };
+  // Our own sentence for when it is not known. It stays until the next try, which makes another copy.
+  if (error.explained && [500, 504].includes(error.status)) return { kind: "uncertain", message: error.message };
   const refused = error.explained || (error.status >= 300 && error.status < 500);
   return refused ? { kind: "refused", message: messageOf(error) } : { kind: "uncertain", message: MAYBE_MADE };
 }
@@ -115,7 +117,8 @@ export function useCopy(comparison: Comparison, chosen: Difference[], onMade: (c
       onMade(copy);
     } catch (e) {
       const found = problemOf(e);
-      if (found.kind !== "uncertain") attempt.current = null;
+      // The same try would get the same answer, so when there was one, the next is a new try.
+      if (found.kind !== "uncertain" || (e instanceof ApiError && e.explained)) attempt.current = null;
       if (e instanceof ApiError && e.status === 401) {
         setAwaited(false);
         setStep({ at: "connect", notice: e.message });

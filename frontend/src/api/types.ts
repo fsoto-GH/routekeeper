@@ -162,6 +162,8 @@ export interface Changes {
   check_cues: CueNote[];
   /** Places and distances of these are on the original. */
   removed_cues: CueNote[];
+  /** Points of interest of the copy that the original does not have. */
+  new_icons: { text: string; type: string; lat: number; lon: number; at_m: number }[];
   lost_controls: { text: string; lat: number; lon: number }[];
 }
 

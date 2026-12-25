@@ -19,6 +19,10 @@ it("says why a file was left out", () => {
   expect(problems).toEqual(["a.tcx is not a GPX or FIT file.", "b.fit is empty.", "c.fit is larger than 15 MB."]);
 });
 
+it("knows a way out for a GPX file that is too large", () => {
+  expect(addFiles([], [file("a.gpx", MAX_FILE_MB * 1e6 + 1)]).problems).toEqual(["a.gpx is larger than 15 MB. The FIT file of the same ride is much smaller."]);
+});
+
 it("stops at the most files the server takes", () => {
   const many = Array.from({ length: MAX_FILES + 2 }, (_, i) => file(`${i}.fit`));
   const { files, problems } = addFiles([], many);

@@ -7,6 +7,9 @@ it("suggests a name that fits", () => {
   const long = defaultCopyName("x".repeat(200));
   expect(long).toHaveLength(MAX_NAME);
   expect(long.endsWith("x (edited)")).toBe(true);
+  // Not through the middle of an emoji, which the server would refuse.
+  expect(defaultCopyName("🚲".repeat(200))).toBe(`${"🚲".repeat(MAX_NAME - 9)} (edited)`);
+  expect(copyRequest("12", comparison.route, "🚲".repeat(200), [], "ab").name).toBe("🚲".repeat(MAX_NAME));
 });
 
 it("makes a new attempt id each time", () => {

@@ -39,13 +39,20 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
   const all = Array.isArray(search) ? search : [];
   const missing = missingCrossings(all, cues, drafts);
   const where = (m: number) => `${distance(m, units)} ${units}`;
-  const addRails = (rails: RailCue[]) => onDrafts(rails.map(({ id, ...cue }) => [id, { do: "add", ...cue }]));
+  const railTitle = useRef<HTMLHeadingElement>(null);
+  const ownTitle = useRef<HTMLHeadingElement>(null);
+  // The row or the form that had the focus goes away.
+  const addRails = (rails: RailCue[]) => {
+    onDrafts(rails.map(({ id, ...cue }) => [id, { do: "add", ...cue }]));
+    railTitle.current?.focus({ preventScroll: true });
+  };
+  const toOwn = () => ownTitle.current?.focus({ preventScroll: true });
 
   return (
     <>
       <div className="rk-checklist">
         <div className="rk-checklist__title">
-          <h3>Railroad crossings</h3>
+          <h3 ref={railTitle} tabIndex={-1}>Railroad crossings</h3>
           {missing.length > 0 && <span className="rk-checklist__count">{missing.length}</span>}
           <HelpLink to="railroad-crossings" />
         </div>
@@ -73,14 +80,17 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
       </div>
       <div className="rk-checklist">
         <div className="rk-checklist__title">
-          <h3>Your own cues</h3>
+          <h3 ref={ownTitle} tabIndex={-1}>Your own cues</h3>
           {added.length > 0 && <span className="rk-checklist__count">{added.length}</span>}
         </div>
         <p className="rk-dim">{added.length ? "They are added to the copy when you save." : "Add one anywhere on the route, for example for a hazard."}</p>
         {added.length > 0 && (
           <ul>
             {added.map(([id, cue]) => (
-              <AddedRow key={id} cue={cue} place={where(cue.at_m)} shown={shown === id} locked={locked} onShow={() => onShow(id, [cue.lat, cue.lon])} onDraft={(d) => onDrafts([[id, d]])} />
+              <AddedRow key={id} cue={cue} place={where(cue.at_m)} shown={shown === id} locked={locked} onShow={() => onShow(id, [cue.lat, cue.lon])} onDraft={(d) => {
+                onDrafts([[id, d]]);
+                toOwn();
+              }} />
             ))}
           </ul>
         )}
@@ -89,9 +99,14 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
             copy={copy}
             units={units}
             placing={placing}
-            onPlacing={onPlacing}
+            locked={locked}
+            onPlacing={(next, look) => {
+              onPlacing(next, look);
+              if (!next) toOwn();
+            }}
             onDone={(cue) => {
               onPlacing(null);
+              toOwn();
               onDrafts([[newId(drafts), cue]]);
             }}
           />
@@ -164,6 +179,7 @@ function AddedRow({ cue, place, shown, locked, onShow, onDraft }: AddedRowProps)
           text={cue.text}
           type={cue.type}
           label={`Edit ${name}`}
+          blocked={locked}
           onCancel={() => setEditing(false)}
           onDone={(text, type) => {
             setEditing(false);
@@ -184,11 +200,12 @@ interface NewProps {
   copy: RouteSummary;
   units: Units;
   placing: Placing;
+  locked: boolean;
   onPlacing: (placing: Placing | null, look?: boolean) => void;
   onDone: (cue: AddedCue) => void;
 }
 
-function NewCueForm({ copy, units, placing, onPlacing, onDone }: NewProps) {
+function NewCueForm({ copy, units, placing, locked, onPlacing, onDone }: NewProps) {
   const { m, passes, missed } = placing;
   const [typed, setTyped] = useState("");
   const intro = useRef<HTMLParagraphElement>(null);
@@ -202,7 +219,9 @@ function NewCueForm({ copy, units, placing, onPlacing, onDone }: NewProps) {
   const type = (text: string) => {
     setTyped(text);
     const at = metres(text);
-    onPlacing({ m: at >= 0 && at <= copy.length_m ? at : null, passes: [] });
+    // The length itself is shown rounded, so typing what it says has to work.
+    const rounding = 0.05 * PER_UNIT[units];
+    onPlacing({ m: at >= 0 && at <= copy.length_m + rounding ? Math.min(at, copy.length_m) : null, passes: [] });
   };
   const wrong = typed.trim() !== "" && m === null && !missed;
   return (
@@ -211,7 +230,7 @@ function NewCueForm({ copy, units, placing, onPlacing, onDone }: NewProps) {
       type="Danger"
       label="Add a cue"
       done="Add"
-      blocked={m === null}
+      blocked={m === null || locked}
       onCancel={() => onPlacing(null)}
       onDone={(text, kind) => {
         if (m === null) return;

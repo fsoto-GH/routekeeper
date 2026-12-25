@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -46,8 +47,12 @@ def point_for(along: np.ndarray, at_m: float) -> int:
     return i if abs(along[i] - at_m) <= NEAR_POINT_M else max(0, int(np.searchsorted(along, at_m, side="right")) - 1)
 
 
+BACK = 300.0          # "degrees" from here on mean that the line goes back the way it came
+BACK_WITHIN_M = 15.0
+
+
 def _turns(xy: np.ndarray, window_m: float = 50.0, min_deg: float = 45.0, merge_m: float = 40.0):
-    """(along, signed degrees) of turns along a polyline. Negative = left.
+    """(along, signed degrees) of turns along a polyline. Negative = left, BACK or more = turning around.
 
     A 50 m window and 45 degree minimum keep raw-GPS jitter from producing
     false turns (checked against 4 m noise in tests); snapped paths are cleaner.
@@ -61,12 +66,17 @@ def _turns(xy: np.ndarray, window_m: float = 50.0, min_deg: float = 45.0, merge_
         b_in = bearing_deg(pts[k - step], pts[k])
         b_out = bearing_deg(pts[k], pts[k + step])
         delta = ((b_out - b_in + 540.0) % 360.0) - 180.0
+        gap = float(np.hypot(*(pts[k - step] - pts[k + step])))
+        if gap < BACK_WITHIN_M:
+            delta = BACK + BACK_WITHIN_M - gap  # the most where it really turns
         if abs(delta) >= min_deg:
             out.append((float(along[k]), float(delta)))
     # Keep the strongest point of each cluster.
     merged: list[tuple[float, float]] = []
     for a, d in out:
-        if merged and a - merged[-1][0] <= merge_m and np.sign(d) == np.sign(merged[-1][1]):
+        # Around the place where it turns back, the direction is anybody's guess.
+        back = merged and max(d, merged[-1][1]) >= BACK and a - merged[-1][0] <= window_m + 10.0
+        if merged and (back or a - merged[-1][0] <= merge_m and np.sign(d) == np.sign(merged[-1][1])):
             if abs(d) > abs(merged[-1][1]):
                 merged[-1] = (a, d)
         else:
@@ -93,7 +103,7 @@ def _bursts(turns: list[tuple[float, float]], near_m: float = 60.0) -> list[list
     return [g for run in runs for g in ([run] if len(run) >= 3 else [[t] for t in run])]
 
 
-# (from, to, name): the roads along a change, in metres from its start.  They can begin
+# (from, to, name): the roads along a change, in metres along the new line from where the change starts.  They can begin
 # before it and go on after it, where it joins the route.
 Names = Sequence[tuple[float, float, str]]
 
@@ -134,27 +144,68 @@ def draft_cues(splice: Splice, margin_m: float = 60.0, names: Sequence[Names] = 
     proj = LocalProjection.around(lat, lon)
     xy = proj.to_xy(lat, lon)
     along = cumulative(xy)
+    real = np.array([p["d"] for p in track], dtype=float)  # names are in real metres, which the plane is not quite
     drafts = []
     for n, (lo, hi) in enumerate(splice.changed):
         roads = names[n] if n < len(names) else ()
-        a0 = max(0.0, along[lo] - margin_m)
+        # From where it leaves the route, which can be well before its first new point.
+        a0 = max(0.0, along[splice.begins[n]] - margin_m)
         a1 = min(along[-1], along[hi] + margin_m)
         # Cut at exact distances: the points of a route can be further apart than the margin.
         inside = xy[(along > a0) & (along < a1)]
         part = np.vstack([point_at(xy, along, a0), inside, point_at(xy, along, a1)])
         for group in _bursts(_turns(part)):
             i = int(np.argmin(np.abs(along - (a0 + group[0][0]))))
-            places = [a0 + at - along[splice.begins[n]] for at, _ in group]
+            places = [float(np.interp(a0 + at, along, real)) - real[splice.begins[n]] for at, _ in group]
+            road = road_at(roads, places[-1] + 10, places[-1] + 90)
             if len(group) > 1:
                 t, text = "Generic", _burst_text(places, roads)
+            elif group[0][1] >= BACK:
+                t, text = "Generic", "Turn around"
             else:
                 t = TURN_TYPES[_label(group[0][1])]
                 text = _turn_text(t, places[0], roads)
-            drafts.append({
+            draft = {
                 "i": i, "x": track[i]["x"], "y": track[i]["y"], "d": track[i]["d"],
-                "t": t, "n": text, "draft": True,
-            })
+                "t": t, "n": text, "draft": True, "road": road,
+            }
+            # Two changes that meet at a turn both find it. The second knows better where it leads.
+            if drafts and _side(t) and _side(t) == _side(drafts[-1]["t"]) and abs(draft["d"] - drafts[-1]["d"]) < SAME_TURN_M:
+                if road or not drafts[-1]["road"]:
+                    drafts[-1] = draft
+                continue
+            drafts.append(draft)
     return drafts
+
+
+SAME_TURN_M = 25.0
+EARLY_CUE_M = 60.0   # a cue can be this far from its turn, if it names the road
+_COMMON = {"turn", "left", "right", "slight", "sharp", "onto", "stay", "keep", "continue", "toward", "towards", "the", "and",
+           "north", "south", "east", "west", "street", "road", "avenue", "drive", "lane", "boulevard", "court", "place",
+           "highway", "route", "county", "state", "trail", "path", "ave", "blvd", "hwy", "rte"}
+
+
+def _side(kind: object) -> Optional[str]:
+    last = str(kind or "").lower().split()[-1:]
+    return last[0] if last and last[0] in ("left", "right") else None
+
+
+def _words(text: object) -> set[str]:
+    return {w for w in re.findall(r"[^\W_]{2,}", str(text or "").lower()) if w not in _COMMON and w not in ("st", "rd", "dr", "ln", "ct", "pl", "to", "on")}
+
+
+def _has_cue(draft: dict, kept: Sequence[dict]) -> bool:
+    """Whether a kept cue is about this same turn. When unsure it is not: an extra cue is easy to see and
+    remove, and a missing one is not."""
+    side, road = _side(draft["t"]), draft["road"]
+    if side is None:
+        return False
+    for k in kept:
+        away = abs(k["d"] - draft["d"])
+        if _side(k.get("t")) == side and (
+                away < SAME_TURN_M and not road or away < EARLY_CUE_M and road and _words(road) & _words(k.get("n"))):
+            return True
+    return False
 
 
 def remap_cues(course_points: Sequence[dict], old_track: Sequence[dict], splice: Splice,
@@ -173,8 +224,7 @@ def remap_cues(course_points: Sequence[dict], old_track: Sequence[dict], splice:
         c.update(i=j, x=p["x"], y=p["y"], d=p["d"])
         kept.append(c)
     drafts = draft_cues(splice, names=names) if with_drafts else []
-    # A turn that already has a cue does not need another.
-    drafts = [d for d in drafts if not any(k.get("t") == d["t"] and abs(k["d"] - d["d"]) < 60 for k in kept)]
+    drafts = [d for d in drafts if not _has_cue(d, kept)]
     cues = sorted(kept + drafts, key=lambda c: c["i"])
     return CueRemap(cues, dropped, drafts)
 

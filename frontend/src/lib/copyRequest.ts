@@ -4,9 +4,12 @@ import type { Suggestion } from "./copyCrossings";
 export const MAX_NAME = 128;
 const SUFFIX = " (edited)";
 
+/** The first characters. Cutting a string by itself can leave half an emoji. */
+const cut = (text: string, most: number) => Array.from(text).slice(0, most).join("");
+
 /** The route's name with "(edited)", shortened when both do not fit. */
 export function defaultCopyName(routeName: string): string {
-  return routeName.trim().slice(0, MAX_NAME - SUFFIX.length).trimEnd() + SUFFIX;
+  return cut(routeName.trim(), MAX_NAME - SUFFIX.length).trimEnd() + SUFFIX;
 }
 
 /** Not crypto.randomUUID, which is missing on plain http pages. */
@@ -18,7 +21,7 @@ export function copyRequest(routeId: string, route: Comparison["route"], name: s
   return {
     route: routeId,
     length_m: route.length_m,
-    name: name.trim().slice(0, MAX_NAME),
+    name: cut(name.trim(), MAX_NAME),
     private: visibility === "private",
     attempt,
     changes: chosen.map(({ from_m, to_m, ride_line, on_roads = false, road_names = [] }) => ({

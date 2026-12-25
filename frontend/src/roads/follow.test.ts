@@ -100,6 +100,19 @@ describe("followRoads", () => {
     expect(furthest(found.line, (_, y) => Math.abs(y))).toBeLessThan(2);
   });
 
+  it("measures the names along the line, also when that goes far north", () => {
+    // 40 km north, then 40 km east: on a plane around its start, the part east is much too long.
+    const turn: LatLon = [42 + 40_000 * M, -88];
+    const end: LatLon = [turn[0], -88 + (40_000 * M) / Math.cos((turn[0] * Math.PI) / 180)];
+    const far = (a: LatLon, b: LatLon) => Array.from({ length: 801 }, (_, i): LatLon => [a[0] + ((b[0] - a[0]) * i) / 800, a[1] + ((b[1] - a[1]) * i) / 800]);
+    const [up, over] = [far([42, -88], turn), far(turn, end)];
+    const two = [{ points: up, name: "Up" }, { points: over.slice(0, 601), name: "Over" }, { points: over.slice(600), name: "Last" }];
+    const found = followRoads([...up, ...over.slice(1)], [], [], { roads: [up, over].map((points) => ({ points, oneway: 0, foot: false })), names: two })!;
+    expect(found.names.map((n) => n.name)).toEqual(["Up", "Over", "Last"]);
+    expect(Math.abs(found.names[2].from_m - 70_000)).toBeLessThan(12);
+    expect(Math.abs(found.names[2].to_m - 80_000)).toBeLessThan(12);
+  });
+
   it("does nothing useful with a line of no length", () => {
     expect(followRoads([at(0, 0), at(1, 0)], [], [], roads(east))).toBeNull();
   });

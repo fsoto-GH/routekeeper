@@ -17,7 +17,7 @@ const NOTICE: Partial<Record<MapStatus, string>> = {
 };
 
 /** Explains a colour: which line it is, and what it is called here. */
-export type LegendItem = [line: "route" | "ride" | "review" | "use" | "removed", text: string];
+export type LegendItem = [line: "route" | "ride" | "review" | "use" | "removed" | "rail", text: string];
 
 interface Props extends RideMapState {
   base: MapBase;
@@ -27,6 +27,8 @@ interface Props extends RideMapState {
   viewKey: number;
   onSelect: (n: number) => void;
   onPlace?: (at: LatLon, reach_m: number) => void;
+  /** One of `places` was picked. */
+  onPick?: (key: string) => void;
   onShowWhole: () => void;
 }
 

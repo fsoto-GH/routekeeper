@@ -11,6 +11,16 @@ import { spreadOffsets } from "./spread";
 const MAX_ZOOM = 16;
 const MARK_GAP_PX = 36;
 const CLICK_REACH_PX = 24;
+const NO_PLACES: MapPlace[] = [];
+
+/** A small mark that can be picked, such as a railroad crossing. */
+export interface MapPlace {
+  key: string;
+  at: LatLon;
+  label: string;
+  /** Filled instead of only an outline. */
+  on: boolean;
+}
 
 export interface RideMapState {
   drawing: MapDrawing;
@@ -19,6 +29,7 @@ export interface RideMapState {
   view: Bounds | null;
   /** A place to point at. */
   spot: LatLon | null;
+  places?: MapPlace[];
   /** What each numbered mark is called, by difference number. */
   markLabels: Record<number, string>;
   label: string;
@@ -33,6 +44,7 @@ export interface RideMapEvents {
   onMoved: () => void;
   /** A click while placing, and how many metres off a finger or mouse can be. */
   onPlace: (at: LatLon, reach_m: number) => void;
+  onPick: (key: string) => void;
   onBackground: (ok: boolean) => void;
 }
 
@@ -54,6 +66,8 @@ function paddingFor(width: number, height: number) {
 export class RideMap {
   private readonly map: LibreMap;
   private readonly marks = new Map<number, { marker: Marker; button: HTMLButtonElement }>();
+  private places: { marker: Marker; button: HTMLButtonElement }[] = [];
+  private drawnPlaces: MapPlace[] | undefined;
   private readonly spot = new Marker({ element: spotElement() });
   private styleReady = false;
   private drawn: MapDrawing;
@@ -131,17 +145,27 @@ export class RideMap {
     this.state = state;
     this.map.getCanvas().setAttribute("aria-label", state.label);
     this.map.getCanvas().style.cursor = state.placing ? "crosshair" : "";
+    this.map.getContainer().toggleAttribute("data-placing", Boolean(state.placing)); // clicks go through the marks
     this.draw();
     this.drawDistances();
     if (state.spot) this.spot.setLngLat([state.spot[1], state.spot[0]]).addTo(this.map);
     else this.spot.remove();
-    for (const { n, tone } of state.drawing.marks) {
-      const button = this.marks.get(n)?.button;
-      if (!button) continue;
+    this.drawPlaces();
+    let moved = false;
+    for (const { n, at, tone } of state.drawing.marks) {
+      const mark = this.marks.get(n);
+      if (!mark) continue;
+      const { button, marker } = mark;
+      const now = marker.getLngLat();
+      if (now.lat !== at[0] || now.lng !== at[1]) {
+        marker.setLngLat([at[1], at[0]]); // the line it was on can be left out
+        moved = true;
+      }
       button.dataset.tone = tone;
       button.setAttribute("aria-label", state.markLabels[n]);
       button.setAttribute("aria-pressed", String(state.selected === n));
     }
+    if (moved) this.placeNumbers();
   }
 
   /** Go to what is selected, or to the whole route. */
@@ -211,6 +235,26 @@ export class RideMap {
       const marker = new Marker({ element: button }).setLngLat([at[1], at[0]]).addTo(this.map);
       this.marks.set(n, { marker, button });
     }
+  }
+
+  private drawPlaces(): void {
+    const { places = NO_PLACES } = this.state;
+    if (places === this.drawnPlaces) return;
+    this.drawnPlaces = places;
+    const focused = this.places.findIndex((p) => p.button === document.activeElement);
+    for (const { marker } of this.places) marker.remove();
+    this.places = places.map(({ key, at, label, on }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "rk-place-mark";
+      button.toggleAttribute("data-on", on);
+      button.append(document.createElement("span"));
+      button.setAttribute("aria-label", label);
+      button.addEventListener("click", () => this.events.onPick(key));
+      button.addEventListener("dblclick", (e) => e.stopPropagation());
+      return { button, marker: new Marker({ element: button }).setLngLat([at[1], at[0]]).addTo(this.map) };
+    });
+    if (focused >= 0) this.places[focused]?.button.focus({ preventScroll: true });
   }
 
   private placeNumbers(): void {

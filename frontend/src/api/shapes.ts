@@ -86,6 +86,7 @@ export const changes = object<Changes>({
   })),
   cues, new_cues: cues, check_cues: cues, removed_cues: cues,
   edited_cues: list(object<Changes["edited_cues"][number]>({ ...CUE, was: text })),
+  new_icons: list(object<Changes["new_icons"][number]>({ text, type: text, lat: number, lon: number, at_m: number })),
   lost_controls: list(object<Changes["lost_controls"][number]>({ text, lat: number, lon: number })),
 });
 

@@ -1,6 +1,8 @@
 import json
+import threading
 from urllib.parse import parse_qs, urlparse
 
+import anyio
 import httpx
 import pytest
 from starlette.testclient import TestClient
@@ -277,3 +279,79 @@ def test_a_slow_comparison_is_stopped():
     r = compare(c)
     assert r.status_code == 422 and "too long" in r.json()["detail"]
     assert c.get("/healthz").json() == {"ok": True}
+
+
+@pytest.mark.parametrize("utc, lon, day", [
+    ("2026-07-02T05:30:00", -87.7, "2026-07-02"),  # 00:30 in Chicago, in summer
+    ("2026-07-02T04:30:00", -87.7, "2026-07-01"),
+    ("2026-01-02T05:30:00", -87.7, "2026-01-01"),  # 23:30 in winter
+])
+def test_the_day_of_a_ride_follows_summer_time(utc, lon, day):
+    from datetime import datetime, timezone
+    from routekeeper.geo.core import Fix
+    from routekeeper.web.work import _local_date
+    assert str(_local_date(Fix(41.9, lon, datetime.fromisoformat(utc).replace(tzinfo=timezone.utc)))) == day
+
+
+def test_who_leaves_the_queue_makes_room():
+    """One comparison runs and one waits. When the waiting visitor leaves, the next one can wait."""
+    held = threading.Event()
+    rwgps = Rwgps()
+
+    def slow(r):
+        held.wait(20)
+        return rwgps(r)
+    app = create_app(Settings(compare_at_once=1, compare_waiting=1), httpx.MockTransport(slow))
+    ask = httpx.Request("POST", "http://localhost:8000/api/compare", data={"route": "11111"}, files=[("files", ("r.gpx", gpx()))])
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/api/compare",
+             "raw_path": b"/api/compare", "query_string": b"", "root_path": "", "server": ("localhost", 8000), "client": ("127.0.0.1", 1),
+             "headers": [(k.lower(), v) for k, v in ask.headers.raw]}
+    body = ask.read()
+
+    async def visit(seen, gone, settled):
+        """`gone` is when this visitor closes the page. `settled` is when the server has begun to look out for that."""
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            settled.set()
+            if not gone.is_set():
+                await gone.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            if message["type"] == "http.response.start":
+                seen.append(message["status"])
+        await app(dict(scope), receive, send)
+
+    async def play():
+        first, second, third = [], [], []
+        stay, leave = anyio.Event(), anyio.Event()
+        reads, waits, waits_too, left = (anyio.Event() for _ in range(4))
+
+        async def second_visit():
+            await visit(second, leave, waits)
+            left.set()
+        try:
+            with anyio.fail_after(30):
+                async with anyio.create_task_group() as tasks:
+                    tasks.start_soon(visit, first, stay, reads)
+                    await reads.wait()
+                    tasks.start_soon(second_visit)
+                    await waits.wait()
+                    await visit(third, stay, anyio.Event())
+                    assert third == [503]  # no room
+                    leave.set()
+                    await left.wait()
+                    third.clear()
+                    tasks.start_soon(visit, third, stay, waits_too)
+                    await waits_too.wait()
+                    assert third == []  # waiting now
+                    held.set()
+        finally:
+            held.set()
+        assert first == [200] and third == [200]
+    anyio.run(play)

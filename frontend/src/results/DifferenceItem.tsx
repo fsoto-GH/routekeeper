@@ -19,6 +19,8 @@ interface Props {
   onDecide: (n: number, choice: Decision) => void;
   onSideTrip: (n: number, trip: number) => void;
   onRoads: (n: number) => void;
+  /** Look at the road map again, after that failed. */
+  onRetry: (n: number) => void;
 }
 
 const CHOICES: [Decision, string][] = [
@@ -27,7 +29,7 @@ const CHOICES: [Decision, string][] = [
 ];
 
 /** One row of the list. The selected row opens to explain itself and ask for a decision. */
-export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, decisions, selected, units, onSelect, onDecide, onSideTrip, onRoads }: Props) {
+export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, decisions, selected, units, onSelect, onDecide, onSideTrip, onRoads, onRetry }: Props) {
   const item = useRef<HTMLLIElement>(null);
   const decision = decisionFor(d, decisions);
 
@@ -85,14 +87,19 @@ export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, 
               Follow the roads on the map
             </label>
           )}
-          {canDecide(d) && decision !== "keep" && <RoadsNote text={roadsText(d, roads, followsRoads, units)} />}
+          {canDecide(d) && decision !== "keep" && <RoadsNote text={roadsText(d, roads, followsRoads, units)} onRetry={roads === "failed" ? () => onRetry(d.n) : undefined} />}
         </div>
       )}
     </li>
   );
 }
 
-const RoadsNote = ({ text }: { text: string | null }) => text && <p>{text}</p>;
+const RoadsNote = ({ text, onRetry }: { text: string | null; onRetry?: () => void }) => text && (
+  <>
+    <p>{text}</p>
+    {onRetry && <button type="button" className="rk-btn" onClick={onRetry}>Try the road map again</button>}
+  </>
+);
 
 function RowText({ d, units, used, kept }: { d: Difference; units: Units; used: boolean; kept: boolean }) {
   return (

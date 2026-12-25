@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Comparison, Copy, CopyRequest } from "../../api/types";
 import { comparison, difference } from "../../test/fixture";
 import { answers, calls, json, session, startMockApi } from "../../test/mockApi";
+import type { RideMapEvents, RideMapState } from "../../map/rideMap";
 import { ResultsScreen } from "../ResultsScreen";
 
-vi.mock("../../map/RouteMap", () => ({ default: () => null }));
+const map = vi.hoisted(() => ({ last: null as unknown }));
+vi.mock("../../map/RouteMap", () => ({ default: (props: unknown) => ((map.last = props), null) }));
 const lookup = vi.hoisted(() => ({ followDifference: vi.fn(() => Promise.resolve(null)), crossingsOn: vi.fn() }));
 vi.mock("../../roads/lookup", () => lookup);
 
@@ -132,21 +134,36 @@ describe("creating it", () => {
 describe("railroad crossings", () => {
   const { track } = comparison.route;
   const crossing = (at_m: number, k: number, diagonal = false) => ({ at_m, at: track[k], diagonal });
+  const boxes = () => screen.queryAllByRole<HTMLInputElement>("checkbox", { name: /^Warn about it/ });
   const find = async () => {
     fireEvent.click(button("Find railroad crossings"));
-    return screen.findAllByRole<HTMLInputElement>("checkbox");
+    await waitFor(() => expect(boxes().length).toBeGreaterThan(0));
   };
+  const places = () => (map.last as RideMapState).places!.map((p) => [p.label, p.on]);
+  beforeEach(() => lookup.crossingsOn.mockReset());
 
-  it("get a cue and an icon when they are ticked", async () => {
+  it("can be looked at on the map, and get a cue and an icon when ticked", async () => {
     lookup.crossingsOn.mockResolvedValue([crossing(12_000, 700), crossing(20_000, 1200, true)]);
-    await openForm();
+    show();
+    await decideAll();
     expect(lookup.crossingsOn).not.toHaveBeenCalled();
-    const boxes = await find();
-    expect(boxes.map((b) => [b.parentElement!.textContent, b.checked])).toEqual([
-      ["12.0 kmRailroad tracksAdds a cue and a map icon", false],
-      ["20.0 kmDiagonal railroad tracks!Adds a cue and a map icon", false],
+    await find();
+    expect(boxes().map((b) => [b.closest("li")!.textContent, b.checked])).toEqual([
+      ["12.0 kmRailroad tracks Adds a cue and a map icon", false],
+      ["20.0 kmDiagonal railroad tracks! Adds a cue and a map icon", false],
     ]);
-    fireEvent.click(boxes[1]);
+    fireEvent.click(button(/^20.0 km/));
+    expect((map.last as RideMapState).spot).toEqual(track[1200]);
+    expect(button(/^20.0 km/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(boxes()[1]);
+    expect(places()).toEqual([["Railroad crossing, 12.0 km", false], ["Railroad crossing, 20.0 km", true]]);
+    act(() => (map.last as RideMapEvents).onPick((map.last as RideMapState).places![0].key));
+    expect(button(/^12.0 km/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button(/^5 137.5/));
+    expect((map.last as RideMapState).spot).toBeNull();
+
+    fireEvent.click(button("Create an edited copy"));
+    await screen.findByText("Warnings at 1 railroad crossing, 1 not ticked.");
     fireEvent.click(button("Create the copy"));
     await waitFor(() => expect(sent()).toHaveLength(1));
     const [lat, lon] = track[1200];
@@ -155,27 +172,42 @@ describe("railroad crossings", () => {
     ]);
   });
 
-  it("are looked for on the new line, and once more when that changes", async () => {
-    lookup.crossingsOn.mockClear().mockResolvedValue([crossing(12_000, 700)]);
-    await openForm();
-    fireEvent.click((await find())[0]);
+  it("are looked for again when the line changes, and keep their ticks", async () => {
+    lookup.crossingsOn.mockResolvedValue([crossing(12_000, 700), crossing(20_000, 1200)]);
+    show();
+    await decideAll();
+    await find();
+    fireEvent.click(boxes()[1]);
     const [line] = lookup.crossingsOn.mock.calls[0] as [{ length_m: number }];
     const longer = line.length_m - comparison.route.length_m;
     expect(longer > 500 && longer < 1000).toBe(true); // the raw GPS line, so a bit more than ride_m
-    fireEvent.click(button("Cancel"));
-    fireEvent.click(button("Create an edited copy"));
-    expect((await screen.findByRole<HTMLInputElement>("checkbox")).checked).toBe(true); // closing loses nothing
-    fireEvent.click(button("Cancel"));
+
+    let answer: (found: unknown) => void = () => undefined;
+    lookup.crossingsOn.mockReturnValue(new Promise((r) => (answer = r)));
+    fireEvent.click(button(/^5 137.5/));
     fireEvent.click(button("Use my line"));
+    await screen.findByText("Looking for railroad crossings on the new line...");
+    expect(button("Create an edited copy").disabled).toBe(true); // or the ticked one would be left out
+    await act(async () => answer([crossing(12_000, 700), crossing(20_900, 1200)]));
+    expect(boxes().map((b) => b.checked)).toEqual([false, true]);
     await ready();
+  });
+
+  it("are pointed out before the copy is made", async () => {
+    lookup.crossingsOn.mockResolvedValue([crossing(12_000, 700)]);
+    await openForm();
+    expect(screen.getByText(/^No railroad crossings were looked up/)).toBeTruthy();
+    fireEvent.click(button("Look for crossings first"));
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(boxes()).toHaveLength(1));
+    await waitFor(() => expect(document.activeElement?.id).toBe("rails-title"));
     fireEvent.click(button("Create an edited copy"));
-    await screen.findByLabelText("Name of the copy");
-    expect(button("Find railroad crossings")).toBeTruthy();
+    await screen.findByText("The railroad crossing without a warning is not ticked.");
   });
 
   it("can fail and be tried again", async () => {
     lookup.crossingsOn.mockRejectedValueOnce(new Error("tiles")).mockResolvedValueOnce([]);
-    await openForm();
+    show();
     fireEvent.click(button("Find railroad crossings"));
     await screen.findByText("The map could not be read.");
     fireEvent.click(button("Try again"));
@@ -199,6 +231,21 @@ describe("when creating fails", () => {
     fireEvent.click(button("Create an edited copy"));
     await screen.findByLabelText("Name of the copy");
     expect(screen.getByText(/the copy may have been made/)).toBeTruthy();
+  });
+
+  it.each([500, 504])("keeps the server's own words when it does not know, and makes the next try a new one (%i)", async (status) => {
+    answers["/api/copy"] = () => json({ detail: "RideWithGPS took too long, so the copy may exist." }, status);
+    await openForm();
+    fireEvent.click(button("Create the copy"));
+    await screen.findByText("RideWithGPS took too long, so the copy may exist.");
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(button("Create an edited copy"));
+    await screen.findByLabelText("Name of the copy");
+    expect(screen.getByText("RideWithGPS took too long, so the copy may exist.")).toBeTruthy();
+    fireEvent.click(within(dialog()!).getByRole("button", { name: /^Create/ }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    const [a, b] = sent().map((c) => (JSON.parse(String(c.init!.body)) as CopyRequest).attempt);
+    expect(a).not.toBe(b);
   });
 
   it("shows the server's sentence and keeps the name", async () => {

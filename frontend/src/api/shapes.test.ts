@@ -14,6 +14,7 @@ const changes: Changes = {
   copy: fixture.route, original: fixture.route, visibility: "public", editable: true, no_cues: false,
   sections: [{ n: 1, from_m: 1, to_m: 2, original_from_m: 1, original_to_m: 2, line: [[42, -88]], original_line: [[42, -88]], near: { name: "Start", offset_m: 1 } }],
   cues: [cue], new_cues: [cue], edited_cues: [{ ...cue, was: "Right" }], check_cues: [cue], removed_cues: [cue],
+  new_icons: [{ text: "Rails", type: "caution", lat: 42, lon: -88, at_m: 5 }],
   lost_controls: [{ text: "Control 2", lat: 42, lon: -88 }],
 };
 const session: Session = { can_connect: true, connected: true, name: "Ana" };

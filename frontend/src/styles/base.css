@@ -27,7 +27,7 @@ h1, h2 {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-h1:focus { outline: none; } /* focused by script, to announce the screen */
+h1:focus, h2[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; } /* focused by script, to announce the screen */
 
 p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
@@ -126,6 +126,7 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
   transition: var(--rk-transition);
 }
 .rk-btn:hover:not(:disabled) { border-color: var(--rk-text-muted); }
+.rk-btn:disabled { border-color: var(--rk-border); background: none; color: var(--rk-text-muted); }
 .rk-btn--tall { height: 48px; font-size: var(--rk-text-md); }
 .rk-btn--primary {
   height: 48px;
@@ -203,6 +204,7 @@ a.rk-btn--primary { color: var(--rk-on-accent); }
     min-height: calc(53px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 8px 0 16px;
   }
+  .rk-header { gap: var(--rk-space-4); }
   .rk-broken { padding: 24px 16px; }
   .rk-field input, .rk-field select, .rk-field textarea { font-size: 1rem; } /* smaller text makes iOS zoom in */
   .rk-header[data-screen='start'] .rk-units { display: none; }

@@ -10,7 +10,7 @@ const map = vi.hoisted(() => ({ last: null as unknown }));
 vi.mock("../map/RouteMap", () => ({ default: (props: unknown) => ((map.last = props), null) }));
 const lookup = vi.hoisted(() => ({ followDifference: vi.fn(), roadAfterTurn: vi.fn(), crossingsOn: vi.fn() }));
 vi.mock("../roads/lookup", () => lookup);
-const shown = () => map.last as RideMapState & Pick<RideMapEvents, "onPlace"> & { viewKey: number };
+const shown = () => map.last as RideMapState & Pick<RideMapEvents, "onPlace" | "onPick"> & { viewKey: number };
 
 const cue = (text: string, type: string, at_m: number): CueNote => ({ id: `${type}-${at_m}`, text, type, at_m, lat: 42.5, lon: -88.5 });
 const d = difference(5);
@@ -25,7 +25,7 @@ const changes: Changes = {
   new_cues: [cue("4 turns close together (check road names)", "Generic", 3100), cue("Left (check road name)", "Left", 11_000), cue("Right onto Oak St", "Right", 12_000)],
   edited_cues: [{ ...cue("Right onto Main St", "Right", 20_000), was: "Main St" }],
   cues: [], check_cues: [], removed_cues: [cue("Turn right onto Elm St", "Right", 30_000)],
-  lost_controls: [{ text: "Control 2", lat: 42.4, lon: -88.4 }],
+  new_icons: [], lost_controls: [{ text: "Control 2", lat: 42.4, lon: -88.4 }],
 };
 const answer = (c: Partial<Changes> = {}) => () => json({ ...changes, ...c });
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -57,6 +57,21 @@ describe("the changes in a copy", () => {
     expect([card("Missing controls").open, card("New cues").open, card("Removed cues").open]).toEqual([true, true, false]);
     expect(screen.queryByText("May be wrong now")).toBeNull();
     expect(screen.queryByRole("button", { name: "Back to the comparison" })).toBeNull();
+  });
+
+  it("mark the new warnings on the map, each place once", async () => {
+    const rails = cue("Railroad tracks", "Danger", 5000);
+    const icon = { text: "Railroad tracks", type: "caution", lat: 42.5, lon: -88.5, at_m: 5000 };
+    answers["/api/changes/777"] = answer({ new_cues: [...changes.new_cues, rails], new_icons: [icon, { ...icon, lat: 42.6, at_m: 9000 }] });
+    await open();
+    expect(rows("New map icons")).toEqual(["5.0 kmRailroad tracks", "9.0 kmRailroad tracks"]);
+    await waitFor(() => expect(shown()).toBeTruthy());
+    const places = shown().places!;
+    expect(places.map((p) => p.label)).toEqual(["New warning, 5.0 km Railroad tracks", "New warning, 9.0 km Railroad tracks"]);
+    act(() => shown().onPick(places[0].key));
+    expect(within(card("New cues")).getByRole("button", { name: /^5.0 km/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(card("New map icons")).getByRole("button", { name: /^9.0 km/ }));
+    expect(shown().spot).toEqual([42.6, -88.5]);
   });
 
   it("go to a change or a cue on the map", async () => {
@@ -258,7 +273,7 @@ describe("changing cues", () => {
 });
 
 describe("adding cues", () => {
-  const withCue = { ...changes, cues: [cue("RR tracks", "Danger", 50_100)] };
+  const withCue = { ...changes, cues: [cue("RR tracks", "Danger", 49_900)] };
   const posts = () => calls.filter((c) => c.path === "/api/cues").map((c) => JSON.parse(String(c.init!.body)) as CuesRequest);
   const own = () => screen.getByRole("heading", { name: "Your own cues" }).closest<HTMLElement>(".rk-checklist")!;
   const where = () => screen.getByLabelText<HTMLInputElement>("Where (km)");
@@ -297,6 +312,51 @@ describe("adding cues", () => {
     expect(rows("New cues")).toEqual(["20.0 kmRough railroad tracks"]);
     expect(within(card("New cues")).getByText("1 of 1 checked")).toBeTruthy(); // whoever wrote it has checked it
     expect(within(own()).queryAllByRole("listitem")).toEqual([]);
+  });
+
+  it("keeps the focus where the work is, when a button goes away", async () => {
+    await open();
+    fireEvent.click(button("Find railroad crossings"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add: 20.0 km Railroad tracks" }));
+    expect(document.activeElement?.textContent).toBe("Railroad crossings");
+    fireEvent.click(button("Remove: 20.0 km Railroad tracks"));
+    expect(document.activeElement?.textContent).toBe("Your own cues");
+    fireEvent.click(button(/^11.0 km/));
+    fireEvent.click(button("Remove: 11.0 km Left"));
+    expect(document.activeElement?.textContent).toMatch(/^11.0 km/);
+    fireEvent.click(button("Undo: 11.0 km Left"));
+    expect(document.activeElement?.textContent).toMatch(/^11.0 km/);
+  });
+
+  it("keeps a form that is open while the copy is saved, and the map that is there", async () => {
+    await open();
+    await waitFor(() => expect(shown()).toBeTruthy());
+    const base = (map.last as { base: unknown }).base;
+    fireEvent.click(button(/^12.0 km/));
+    fireEvent.click(button("Remove: 12.0 km Right onto Oak St"));
+    let finish: (r: Response) => void = () => undefined;
+    answers["/api/cues"] = () => new Promise<Response>((resolve) => (finish = resolve));
+    fireEvent.click(button("Add a cue"));
+    type("Where (km)", "42.5");
+    type("Text", "Gravel");
+    fireEvent.click(button("Save 1 cue change to the copy"));
+    expect(button("Add").disabled).toBe(true);
+    fireEvent.submit(screen.getByRole("form", { name: "Add a cue" }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Text").value).toBe("Gravel");
+    await act(async () => finish(json({ changes: { ...withCue, new_cues: changes.new_cues.slice(0, 2) } })));
+    await screen.findByText("1 change saved to the copy.");
+    expect((map.last as { base: unknown }).base).toBe(base);
+    fireEvent.click(button("Add"));
+    expect(within(own()).getByRole("button", { name: /^42.5 km Gravel/ })).toBeTruthy();
+  });
+
+  it("takes the length that it shows as a distance", async () => {
+    answers["/api/changes/777"] = () => json({ ...withCue, copy: { ...changes.copy, length_m: 168_360 } });
+    await open();
+    fireEvent.click(button("Add a cue"));
+    type("Where (km)", "168.4");
+    type("Text", "Finish");
+    expect(button("Add").disabled).toBe(false);
   });
 
   it("can try again when the map does not answer", async () => {

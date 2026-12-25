@@ -20,9 +20,12 @@ interface Props {
   signInFailed: boolean;
   onCompared: (c: Comparison) => void;
   onOpenCopy: (copyId: string) => void;
+  /** The route of a comparison that is still there to go back to. */
+  open: string | null;
+  onBack: () => void;
 }
 
-export function StartScreen({ units, routeText, onRouteText, signInFailed, onCompared, onOpenCopy }: Props) {
+export function StartScreen({ units, routeText, onRouteText, signInFailed, onCompared, onOpenCopy, open, onBack }: Props) {
   const input = readRouteInput(routeText);
   const routeId = input.kind === "route" ? input.id : null;
   const preview = useRoutePreview(routeId);
@@ -30,7 +33,7 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
   const [pickedTab, setPickedTab] = useState<RideTab | null>(null);
   const [rideId, setRideId] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  const { busy, error, start, cancel, clearError } = useCompare(onCompared);
+  const { busy, error, start, cancel, clearError } = useCompare(onCompared, account.check);
   const compareButton = useRef<HTMLButtonElement>(null);
 
   const { account: known } = account;
@@ -64,6 +67,12 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
   return (
     <main className="rk-start">
       <form onSubmit={submit}>
+        {open !== null && (
+          <div className="rk-start__open">
+            <p>Your comparison of {open} is still here, until you make another one.</p>
+            <button type="button" className="rk-btn" disabled={busy} onClick={onBack}>Back to the comparison</button>
+          </div>
+        )}
         <fieldset className="rk-start__form" disabled={busy} onChange={clearError}>
           <div className="rk-start__intro">
             <h1>Compare a route with your ride</h1>

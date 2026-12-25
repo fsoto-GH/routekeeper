@@ -47,6 +47,7 @@
   text-align: center;
 }
 .rk-checklist > p { padding: 0 14px 8px; font-size: var(--rk-text-sm); }
+.rk-rails > p { padding-top: 12px; }
 .rk-checklist__title { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
 .rk-checklist__foot { padding: 4px 14px 14px; }
 .rk-checklist > ul + .rk-checklist__foot, .rk-checklist > .rk-cue__form { padding-top: 14px; border-top: 1px solid var(--rk-border); }

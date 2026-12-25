@@ -51,6 +51,16 @@ def track_along(track_points: Sequence[dict]) -> np.ndarray:
     return np.concatenate([[0.0], np.cumsum(steps)])
 
 
+def shown_along(track: Sequence[dict]) -> np.ndarray:
+    """Distances as RideWithGPS shows them.  It measures about 0.1% longer than we do."""
+    try:
+        d = np.array([float(p["d"]) for p in track])
+    except (KeyError, TypeError, ValueError):
+        return track_along(track)
+    good = np.isfinite(d).all() and d[0] >= 0 and (np.diff(d) >= 0).all() and d[-1] > 0
+    return d - d[0] if good else track_along(track)
+
+
 def _path_len(latlon: Sequence[Sequence[float]]) -> float:
     a = np.asarray(latlon, dtype=float).reshape(-1, 2)
     if len(a) < 2:

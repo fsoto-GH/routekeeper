@@ -47,14 +47,17 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 
 ## The edited copy
 
+- A comparison and its decisions are kept in memory until another one is made: "New comparison" and the browser's Back only leave it. Closing or reloading the page ends it, with a warning once something is decided.
 - The original is only read. The copy is a new route with your chosen sections, the original's stops, and the cues that still apply.
 - The copy is public unless you pick "Private" when you create it. RideWithGPS gives every upload your account's default visibility first, so for a few seconds a private copy can be visible. If the choice could not be set, the page says so. routekeeper never changes it again later.
 - Your line is put on the roads of the background map where one road clearly fits (within 18 m and in the same direction). It stays on the GPS line where the map has no road, and where two roads fit, such as a road and the bike path beside it; the page says so. "Follow the roads on the map" turns this off for a difference, and the GPS line then only has wobble up to 5 m straightened.
 - New turns get road names from the same map data (OpenStreetMap, through OpenFreeMap). They can be missing or spelled differently from the signs, so check them. Turns without a clear name say "(check road name)".
 - The roads are looked up by the browser (`frontend/src/roads/`), from the same tiles the map is drawn with. When that fails or takes over 20 seconds, the GPS line is used.
-- While you create the copy, the page can look for railroad crossings along the new line. Each one you tick gets what it is missing: a cue (on the cue sheet) and a caution point of interest (the icon on RideWithGPS's own map). A personal account can only add those icons while a route is created, so afterwards only cues can be added. Within 160 m of a control no icon is offered, because RideWithGPS spaces such points and could drop the control from the cue sheet. Adding the icons is tested only against a stand-in.
+- Before you create the copy, "Find railroad crossings" beside the map looks along the new line. Each one can be looked at on the map, and each one you tick gets what it is missing: a cue (on the cue sheet) and a caution point of interest (the icon on RideWithGPS's own map). A personal account can only add those icons while a route is created, so afterwards only cues can be added or removed here. The page of the copy lists the new icons and marks them on its map. Within 160 m of a control no icon is offered, because RideWithGPS spaces such points and could drop the control from the cue sheet. Adding the icons is tested only against a stand-in.
 - A stop on the way (up to 1.5 km, coming back to where it began) can be left out of a change. The page offers this where it finds one.
-- New turns get a cue without a road name. Three or more turns close together get one cue.
+- Three or more turns close together get one cue, and a place where the line goes back the way it came gets "Turn around". A new turn gets no cue only when a cue of the original already covers it: the same way, within 25 m, or within 60 m when it names the same road.
+- If RideWithGPS does not take the cues of a new copy, they are sent up to three times. The page says so when that did not help.
+- The link of a stop is put in its description, because the upload has no other place for it.
 - After the copy is made, a page shows what changed and what to check, and each row goes to its place on the map. It has its own address (`/?changes=<copy>`) and works again later: nothing is stored, it compares the two routes as they are then. The copy's description says which route it came from. Without that, the page asks for it.
 - On that page, cues can be kept, edited or removed, and new cues can be ticked off once checked. "Keep" and the ticks are notes to yourself, in this browser only. Edits, removals and added cues also wait in this browser until you press "Save to the copy", which sends them to RideWithGPS. That only works on a copy made with routekeeper, never on the original, and nothing is saved if one of those cues was changed on RideWithGPS in the meantime.
 - "Find railroad crossings" looks for tracks across the whole copy on the same map data (about 9 MB for 400 km) and lists the places without a cue. It skips bridges and tunnels, and tracks at less than 10 degrees to the road, which are taken as running beside it. The map can be wrong or out of date, so check them.
@@ -97,7 +100,7 @@ From `backend/`:
 
 ## Geometry pipeline
 
-- `clean.py` parses GPX and FIT files. `fit.py` reads just the position, time, altitude and pauses from a FIT file; files with an unusual layout go to the `fitdecode` library, which is about 20 times slower. It merges several files for one ride, splits the track at time gaps, jumps and FIT timer stops, drops GPS spikes, collapses stops and downsamples to about 25 m.
+- `clean.py` parses GPX and FIT files. `fit.py` reads just the position, time, altitude and pauses from a FIT file; files with an unusual layout go to the `fitdecode` library, which is about 20 times slower. It merges several files for one ride, splits the track at time gaps, jumps and FIT timer stops, drops GPS spikes and what was recorded twice, collapses stops and downsamples to about 25 m.
 - `match.py` matches the ride onto the route with a hidden Markov model. The ride may start anywhere on the route. Loop routes wrap around, and a reversed ride is detected. On a long ride, short samples usually show the direction; when they do not agree, the whole ride is matched both ways. Forward progress keeps out-and-backs on the right pass.
 - `deviations.py` sorts what it finds into:
   - **detour**: part of the route was not ridden and the rider went another way, or skipped it
@@ -116,6 +119,8 @@ From `backend/`:
   - cues inside a replaced section are dropped and listed
   - draft turn cues are created for each new section
 
+Road names are given in metres along the new line. The page and the server measure them with the same earth radius (`lib/geo.ts` and `core.py`), because a few metres per kilometre would move a name to another turn.
+
 ### Tests
 
 ```sh
@@ -131,8 +136,10 @@ The geometry tests use synthetic rides with 4 m of GPS noise:
 - a controle reached by another road because the usual one is closed
 - a scenic leg added on purpose, and an out-and-back leg skipped
 - a loop started mid-route
+- the start or the finish reached by another road
 - reversed rides
 - an out-and-back with a detour on the return leg
+- a long leg skipped near the end
 - the device turned off mid-ride
 - a ride in two files
 

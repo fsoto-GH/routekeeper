@@ -9,7 +9,7 @@ from routekeeper.geo.splice import track_along
 from routekeeper.web.changes import changes, original_of
 
 from synth import route_json
-from test_copy import Account, no_waiting, original, request_for, visitor  # noqa: F401
+from test_copy import Account, at, no_waiting, original, request_for, visitor  # noqa: F401
 from test_web import WAY
 
 
@@ -69,6 +69,16 @@ def test_later_edits_on_ridewithgps_show_up(copied):
     assert look(c)["visibility"] is None
     assert [(x["was"], x["text"]) for x in found["edited_cues"]] == [("Keep going on Main St", "Right onto Main St")]
     assert found["check_cues"] == [] and texts(found["removed_cues"]) == ["Control 2: bridge cafe", "North Rd"]
+
+
+def test_new_icons_are_the_ones_the_original_does_not_have():
+    account = Account()
+    c = visitor(account)
+    lat, lon = at(3000, 0)
+    wanted = {**request_for(c), "crossings": [{"at_m": 3000, "lat": lat, "lon": lon, "text": "Railroad tracks", "cue": False, "icon": True}]}
+    assert c.post("/api/copy", json=wanted).status_code == 200
+    icon, = look(c)["new_icons"]
+    assert (icon["text"], icon["type"]) == ("Railroad tracks", "caution") and icon["at_m"] == pytest.approx(3000, abs=15)
 
 
 def test_a_copy_without_cues_says_only_that(copied):

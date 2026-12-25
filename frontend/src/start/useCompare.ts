@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { compare } from "../api/client";
-import { isAbort, messageOf } from "../api/errors";
+import { ApiError, isAbort, messageOf } from "../api/errors";
 import type { Comparison, RideSource } from "../api/types";
 
 /** Runs one comparison at a time. It can take a minute, so it can be cancelled. */
-export function useCompare(onCompared: (c: Comparison) => void) {
+export function useCompare(onCompared: (c: Comparison) => void, onSignedOut: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -25,9 +25,10 @@ export function useCompare(onCompared: (c: Comparison) => void) {
         if (signal.aborted || isAbort(e)) return;
         setBusy(false);
         setError(messageOf(e));
+        if (e instanceof ApiError && e.status === 401) onSignedOut(); // offer to connect again
       }
     },
-    [onCompared],
+    [onCompared, onSignedOut],
   );
 
   const cancel = useCallback(() => {

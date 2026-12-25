@@ -6,12 +6,7 @@
 .rk-see label { min-height: var(--rk-tap); display: flex; gap: 12px; padding: 8px 0; cursor: pointer; }
 .rk-see input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--rk-accent); }
 .rk-see small { display: block; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
-.rk-crossings { gap: 8px; }
-.rk-crossings .rk-btn { align-self: flex-start; }
-.rk-crossings p { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
-.rk-crossings__list { max-height: 240px; overflow: auto; padding: 0 12px; border: 1px solid var(--rk-border); border-radius: var(--rk-radius); }
-.rk-crossings__list label + label { border-top: 1px solid var(--rk-border); }
-.rk-crossings .rk-figure { flex: none; width: 64px; color: var(--rk-text-2); text-align: right; }
+.rk-copy__rails { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .rk-copy__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .rk-copy__buttons .rk-btn--primary { flex: 1 1 auto; }
 

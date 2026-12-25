@@ -29,7 +29,7 @@ export function ChangesScreen({ copyRef, made, units, onOriginal, onBack }: Prop
 
   if (changes) {
     return (
-      <ChangesView copyRef={copyRef} changes={changes} onChanges={replace} made={made !== null} failed={failed} units={units} busy={busy} problem={problem?.message ?? null} onReload={again} back={back} />
+      <ChangesView copyRef={copyRef} changes={changes} onChanges={replace} made={made !== null} cuesLost={made !== null && !made.cues_ok} failed={failed} units={units} busy={busy} problem={problem?.message ?? null} onReload={again} back={back} />
     );
   }
   return (

@@ -19,6 +19,19 @@ it.each(["CAUTION: RR tracks", "Railroad", "Turn right after the train tracks", 
   expect(missing(cue(text, "Generic", 700))).toEqual([1000.4, 5000]);
 });
 
+it("needs a cue before the crossing, not after it", () => {
+  expect(missing(cue("RR tracks", "Generic", 1200))).toEqual([1000.4, 5000]);
+  expect(missing(cue("RR tracks", "Generic", 1050))).toEqual([5000]);
+});
+
+it("lets our own cue count for one crossing only", () => {
+  const near = [1000, 1150].map((at_m) => ({ at_m, at: [42, -88] as LatLon, diagonal: false }));
+  const left = (text: string, at_m: number) => missingCrossings(near, [cue(text, "Danger", at_m)], {}).map((c) => c.at_m);
+  expect(left("Railroad tracks", 1000)).toEqual([1150]);
+  expect(left("Railroad tracks", 910)).toEqual([1150]); // the points of a route can be far apart
+  expect(left("2 railroad crossings", 940)).toEqual([]);
+});
+
 it("is not misled by names", () => {
   expect(missing(cue("Turn right onto Railroad Ave", "Right", 1000), cue("Prairie Trail", "Generic", 5000))).toEqual([1000.4, 5000]);
   expect(missing(cue("Rough road!", "Danger", 1040))).toEqual([5000]);
@@ -31,9 +44,9 @@ it("goes by what the copy will have", () => {
 
 it("finds each time the route comes by", () => {
   // Out and back along the same road, 1 km each way.
-  const [a, b]: LatLon[] = [[42, -88], [42 + 1000 / 111_320, -88]];
+  const [a, b]: LatLon[] = [[42, -88], [42 + 1000 / 111_195, -88]];
   const track = [a, b, a];
-  const near: LatLon = [42 + 300 / 111_320, -88 + 10 / 82_700];
+  const near: LatLon = [42 + 300 / 111_195, -88 + 10 / 82_700];
   expect(passesOf(track, 2000, near, 25).map(Math.round)).toEqual([300, 1700]);
   expect(passesOf(track, 2000, near, 5)).toEqual([]);
   expect(passesOf(track, 2000, b, 25).map(Math.round)).toEqual([1000]);

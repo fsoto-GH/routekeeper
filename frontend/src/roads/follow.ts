@@ -3,7 +3,8 @@
  * Everywhere else the GPS line stays: off the map, or where two roads fit as well.
  */
 import type { LatLon, RoadStretch } from "../api/types";
-import { apart, Finder, Line, planeAround, type Hit, type XY } from "./flat";
+import { metresBetween } from "../lib/geo";
+import { apart, Finder, Line, planeAround, type Hit, type Plane, type XY } from "./flat";
 
 export interface Road {
   points: LatLon[];
@@ -29,7 +30,7 @@ export interface Followed {
   road_m: number;
   /** How much was left alone because two roads fit. */
   two_m: number;
-  /** Before 0 and after the end of the line, these are names on the route it joins. */
+  /** In metres along `line`. Before 0 and after its end, these are names on the route it joins. */
   names: RoadStretch[];
   /** It leaves the route this much earlier, and joins it this much later, where the roads meet. */
   early_m: number;
@@ -251,24 +252,34 @@ export function followRoads(line: LatLon[], before: LatLon[], after: LatLon[], m
     if (i && onRoad[i]) road_m += Math.max(0, Math.min(to, made.along[i]) - Math.max(from, made.along[i - 1]));
   });
   const two_m = places.filter((m, i) => two[i] && m >= lead && m <= lead + core).length * STEP_M;
-  return { line: made.piece(from, to).map(plane.toLatLon), road_m, two_m, early_m, late_m, names: namesAlong(made, from, map.names, plane.toXY) };
+  return { line: made.piece(from, to).map(plane.toLatLon), road_m, two_m, early_m, late_m, names: namesAlong(made, from, map.names, plane) };
 }
 
 /** The names of the roads that a line follows. Distances count from `zero`. */
-function namesAlong(made: Line, zero: number, names: RoadName[], toXY: (p: LatLon) => XY): RoadStretch[] {
+function namesAlong(made: Line, zero: number, names: RoadName[], plane: Plane): RoadStretch[] {
   const known = names.filter((n) => n.points.length > 1);
-  const finder = new Finder(known.map((n) => new Line(n.points.map(toXY))));
+  const finder = new Finder(known.map((n) => new Line(n.points.map(plane.toXY))));
+  // The plane stretches a line that goes far north or south, which would move the names to other turns.
+  const real = [0];
+  const places = made.points.map(plane.toLatLon);
+  places.slice(1).forEach((p, i) => real.push(real[i] + metresBetween(places[i], p)));
+  const measure = (m: number) => {
+    const i = made.before(m);
+    const step = made.along[i + 1] - made.along[i];
+    return real[i] + (step ? ((m - made.along[i]) / step) * (real[i + 1] - real[i]) : 0);
+  };
+  const begin = measure(zero);
   const out: RoadStretch[] = [];
   for (let m = 0; m <= made.length; m += STEP_M) {
     const hits = finder.near(made.at(m), made.heading(m), NAME_REACH_M, ANGLE);
     if (!hits.length) continue;
     const { name } = known[hits.reduce((a, b) => (b.away < a.away ? b : a)).line];
     const last = out[out.length - 1];
-    const [from_m, to_m] = [m - zero - STEP_M / 2, m - zero + STEP_M / 2];
+    const [from_m, to_m] = [Math.max(0, m - STEP_M / 2), m + STEP_M / 2];
     if (last && last.name === name && from_m - last.to_m < 30) last.to_m = to_m;
     else out.push({ from_m, to_m, name });
   }
-  return out;
+  return out.map((n) => ({ ...n, from_m: measure(n.from_m) - begin, to_m: measure(Math.min(made.length, n.to_m)) - begin }));
 }
 
 /** The road that a turn at `at` goes onto, if its name is clear. */

@@ -199,3 +199,23 @@ def test_needs_a_sign_in_and_json(copied):
     c, account = copied
     assert save(visitor(account, signed_in=False), [{"id": "x", "action": "remove"}]).status_code == 401
     assert c.post("/api/cues", content="{}", headers={"content-type": "text/plain"}).status_code == 415
+
+
+def test_a_new_cue_that_is_sent_twice_is_added_once(copied):
+    c, account = copied
+    before = len(account.new["course_points"])
+    cue = add(account, 2000)
+    assert save(c, [cue]).status_code == 200
+    assert save(c, [cue], attempt="c" * 32).status_code == 200  # from another tab, or after a lost answer
+    assert len(account.new["course_points"]) == before + 1
+
+
+def test_a_mistake_while_reading_again_does_not_hide_that_it_was_saved(copied, monkeypatch):
+    c, account = copied
+    found = look(c)
+
+    def broken(*_, **__):
+        raise RuntimeError("boom")
+    monkeypatch.setattr("routekeeper.web.app.changes", broken)
+    r = save(c, [remove(found["new_cues"][0])])
+    assert r.status_code == 200 and r.json() == {"changes": None}

@@ -13,8 +13,9 @@ import numpy as np
 
 from ..geo.core import InputError, haversine_m
 from ..geo.cues import TURN_TYPES, for_rwgps, point_for
+from ..geo.splice import shown_along
 from ..rwgps import RwgpsClient, RwgpsError
-from .changes import cue_ids, original_of, shown_along
+from .changes import cue_ids, original_of
 from .copy import RouteChanged
 from .work import checked_route
 
@@ -79,7 +80,10 @@ def save_cues(client: RwgpsClient, copy_id: str, edits: Sequence[Edit], new: Seq
         raise InputError("cues can only be changed here on a copy that routekeeper made")
     cues = edited(copy.get("course_points") or [], cue_ids(copy), edits)
     if new:
-        cues = sorted([*cues, *placed(copy["track_points"], new)], key=lambda c: c["i"] if isinstance(c.get("i"), int) else 0)
+        # The same cue can be sent twice: from two tabs, or again after an answer that got lost.
+        there = {(c.get("i"), c.get("t"), c.get("n")) for c in cues}
+        more = {(c["i"], c["t"], c["n"]): c for c in placed(copy["track_points"], new)}
+        cues = sorted([*cues, *(c for key, c in more.items() if key not in there)], key=lambda c: c["i"] if isinstance(c.get("i"), int) else 0)
     cues = for_rwgps(cues)
     try:
         after = client.update_route(copy_id, course_points=cues)

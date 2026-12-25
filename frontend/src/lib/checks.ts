@@ -1,4 +1,5 @@
 import type { Changes, CueNote, LatLon } from "../api/types";
+import { metresBetween } from "./geo";
 import { distance, type Units } from "./units";
 
 export interface CheckItem {
@@ -94,6 +95,19 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
     },
     { title: "New cues", hint: `${namesHint(c.new_cues)}${c.editable ? " Tick a cue once you have checked it, or pick it to edit or remove it." : ""}`.trim(), open: true, todo: c.editable ? "tick" : null, items: notes("new", c.new_cues, units, c.editable, hints) },
     {
+      title: "New map icons",
+      hint: "They are on the map of RideWithGPS. To remove or change one, edit the route there.",
+      open: true,
+      todo: null,
+      items: c.new_icons.map((p): CheckItem => ({
+        key: `icon|${p.lat}|${p.lon}|${p.text}`,
+        text: p.text || "No name",
+        place: `${distance(p.at_m, units)} ${units}`,
+        type: p.type === "caution" ? "Danger" : "Generic",
+        at: [p.lat, p.lon],
+      })),
+    },
+    {
       title: "May be wrong now",
       hint: "These are still in your copy. The route changes here, so check that they still fit.",
       open: true,
@@ -110,4 +124,11 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
     },
   ];
   return lists.filter((list) => list.items.length > 0);
+}
+
+/** The new warnings, to mark on the map. A cue and an icon at one place are one mark, and the cue can be edited. */
+export function newWarnings(lists: CheckList[]): CheckItem[] {
+  const of = (title: string) => lists.find((l) => l.title === title)?.items.filter((i) => i.type === "Danger") ?? [];
+  const cues = of("New cues");
+  return [...cues, ...of("New map icons").filter((i) => !cues.some((c) => metresBetween(c.at, i.at) < 30))];
 }

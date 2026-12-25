@@ -30,18 +30,25 @@ export function roomAround(d: Difference, all: Difference[]): [number, number] {
 /** The difference with its line on the roads, and the road names for its cues. */
 export function onRoads(d: Difference, answer: RoadAnswer | undefined, follow: boolean): Difference {
   if (typeof answer !== "object") return d;
-  // The server measures a little differently, so its length sets the scale.
-  const scale = d.ride_m / lineLength(d.ride_line) || 1;
-  const names = answer.names.map((n) => ({ ...n, from_m: n.from_m * scale, to_m: n.to_m * scale }));
-  return follow
-    ? { ...d, from_m: d.from_m - answer.early_m, to_m: d.to_m + answer.late_m, ride_line: answer.line, ride_m: lineLength(answer.line) * scale, on_roads: true, road_names: names }
-    : { ...d, road_names: names };
+  const { line, early_m, late_m, names } = answer;
+  if (follow) {
+    // The difference takes up more of the route now, and its line is as long as the page measures it.
+    return {
+      ...d, from_m: d.from_m - early_m, to_m: d.to_m + late_m, route_m: d.route_m + early_m + late_m,
+      ride_line: line, ride_m: lineLength(line), on_roads: true, road_names: names,
+    };
+  }
+  // The names are measured along the line on the roads, which starts earlier and has no wobble.
+  const scale = lineLength(d.ride_line) / (lineLength(line) - early_m - late_m) || 1;
+  const along = (m: number) => (m - early_m) * scale;
+  return { ...d, road_names: names.map((n) => ({ ...n, from_m: along(n.from_m), to_m: along(n.to_m) })) };
 }
 
 /** Puts the ride's lines on the roads of the map, unless their number is in `off`. */
 export function useRoads(route: RouteSummary, differences: Difference[], off: ReadonlySet<number>) {
   const [answers, setAnswers] = useState<Readonly<Record<string, RoadAnswer>>>({});
   const asked = useRef(new Set<string>());
+  const [tries, setTries] = useState(0);
   const wanted = useMemo(() => differences.filter((d) => canDecide(d) && d.ride_line.length > 1), [differences]);
 
   useEffect(() => {
@@ -54,9 +61,19 @@ export function useRoads(route: RouteSummary, differences: Difference[], off: Re
         .then((found): RoadAnswer => found ?? "unclear", (): RoadAnswer => "failed")
         .then((answer) => setAnswers((a) => ({ ...a, [key]: answer })));
     }
-  }, [route, wanted, differences]);
+  }, [route, wanted, differences, tries]);
+
+  /** Asks again for a difference whose answer was "failed". */
+  const retry = (n: number) => {
+    const d = wanted.find((x) => x.n === n);
+    if (!d) return;
+    asked.current.delete(keyOf(d));
+    setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([key]) => key !== keyOf(d))));
+    setTries((t) => t + 1);
+  };
 
   return {
+    retry,
     differences: useMemo(
       () => differences.map((d) => onRoads(d, answers[keyOf(d)], !off.has(d.n))),
       [differences, answers, off],

@@ -71,18 +71,38 @@ def controle_points(route_json: dict) -> np.ndarray:
     """Lat/lon of controles in a RwGPS route: control POIs and cues, plus start and finish."""
     pts: list[tuple[float, float]] = []
     for poi in route_json.get("points_of_interest") or []:
-        label = " ".join(str(poi.get(k) or "") for k in ("type", "type_name", "name"))
-        if _CONTROLE_RE.search(label) and poi.get("lat") is not None:
+        label = " ".join(str(poi.get(k) or "") for k in ("type", "type_name", "poi_type_name", "name"))
+        if _CONTROLE_RE.search(label) and poi.get("lat") is not None and poi.get("lng") is not None:
             pts.append((float(poi["lat"]), float(poi["lng"])))
     for cue in route_json.get("course_points") or []:
         label = " ".join(str(cue.get(k) or "") for k in ("t", "n", "description"))
-        if _CONTROLE_RE.search(label) and cue.get("y") is not None:
+        if _CONTROLE_RE.search(label) and cue.get("y") is not None and cue.get("x") is not None:
             pts.append((float(cue["y"]), float(cue["x"])))
     track = route_json.get("track_points") or []
     if track:
         pts.append((float(track[0]["y"]), float(track[0]["x"])))
         pts.append((float(track[-1]["y"]), float(track[-1]["x"])))
     return np.array(pts, dtype=float).reshape(-1, 2)
+
+
+AT_END_M = 50.0
+
+
+def _pin_ends(route, xy: np.ndarray, kind: np.ndarray, idx: np.ndarray, steps: np.ndarray):
+    """A ride that begins at the start of the route but on another road is on the route there, and so is
+    one that reaches the finish by another road. Otherwise that riding has nothing to be compared with."""
+    on = np.flatnonzero(kind == ON)
+    if not len(on):
+        return kind, idx
+    kind, idx, last = kind.copy(), idx.copy(), len(route.xy) - 1
+    first, final = int(on[0]), int(on[-1])
+    # On a loop it can also have joined just before the start, which is not a way around all of it.
+    fits = lambda a, b, ridden: 0 <= float(route.advance(a, b)) <= 3 * ridden + 500.0
+    if first > 0 and np.hypot(*(xy[0] - route.xy[0])) <= AT_END_M and fits(0, int(idx[first]), float(steps[1 : first + 1].sum())):
+        kind[0], idx[0] = ON, 0
+    if final < len(kind) - 1 and np.hypot(*(xy[-1] - route.xy[last])) <= AT_END_M and fits(int(idx[final]), last, float(steps[final + 1 :].sum())):
+        kind[-1], idx[-1] = ON, last
+    return kind, idx
 
 
 def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
@@ -154,6 +174,7 @@ def analyse(match: MatchResult, controles: Optional[Sequence[Sequence[float]]] =
         breaks[np.cumsum([len(s.kind) for s in match.segments])[:-1]] = True
 
         steps = np.concatenate([[0.0], np.hypot(*np.diff(xy, axis=0).T)])
+        kind, idx = _pin_ends(route, xy, kind, idx, steps)
         on = np.flatnonzero(kind == ON)
         if len(on):
             first_on_along = float(route.along[idx[on[0]]])
@@ -239,6 +260,12 @@ def analyse(match: MatchResult, controles: Optional[Sequence[Sequence[float]]] =
             path = path[::-1]
         if route.loop:
             a0, a1 = a0 % L, a1 % L
+        if route.loop and a1 < a0:
+            # It ends at the finish or begins at the start, and not a few metres past it.
+            if a1 <= AT_END_M:
+                a1 = L
+            elif L - a0 <= AT_END_M:
+                a0 = 0.0
         crosses = route.loop and a1 < a0
         devs.append(Deviation(
             number=0, kind=d["kind"],

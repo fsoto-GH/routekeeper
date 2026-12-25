@@ -8,12 +8,10 @@ export function useCopyCrossings(comparison: Comparison, chosen: Difference[], k
   // `key` stands for the decisions: `chosen` is a new list each time.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const line = useMemo(() => newLine(comparison.route, chosen), [comparison, key]);
-  const { search, find } = useCrossings(line);
+  const { search, find } = useCrossings(line, true);
   const missing = useMemo<Suggestion[]>(() => (Array.isArray(search) ? suggestions(search, line, comparison) : []), [search, line, comparison]);
-  const [ticks, setTicks] = useState<{ key: string; ids: ReadonlySet<string> }>({ key, ids: new Set() });
-  // Another line has other crossings.
-  const ticked = ticks.key === key ? ticks.ids : new Set<string>();
-  const put = (ids: Iterable<string>) => setTicks({ key, ids: new Set(ids) });
+  // By place, so a tick stays when another part of the line changes.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
 
   return {
     search,
@@ -21,8 +19,8 @@ export function useCopyCrossings(comparison: Comparison, chosen: Difference[], k
     length_m: line.length_m,
     missing,
     ticked,
-    toggle: (id: string) => put(ticked.has(id) ? [...ticked].filter((x) => x !== id) : [...ticked, id]),
-    tickAll: () => put(missing.map((c) => c.id)),
+    toggle: (id: string) => setTicked((now) => new Set(now.has(id) ? [...now].filter((x) => x !== id) : [...now, id])),
+    tickAll: () => setTicked((now) => new Set([...now, ...missing.map((c) => c.id)])),
     chosen: missing.filter((c) => ticked.has(c.id)),
   };
 }

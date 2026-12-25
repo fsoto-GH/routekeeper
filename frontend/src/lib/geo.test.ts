@@ -11,7 +11,7 @@ it("finds the bounds of several lines", () => {
 
 it("measures short distances", () => {
   expect(metresBetween([42, -88], [42.001, -88])).toBeCloseTo(111.3, 0);
-  expect(metresBetween(road[0], road[1])).toBeCloseTo(827, 0);
+  expect(metresBetween(road[0], road[1])).toBeCloseTo(826.3, 0);
 });
 
 describe("where a number goes", () => {

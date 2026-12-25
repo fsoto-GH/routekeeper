@@ -8,6 +8,18 @@
 .rk-start form { max-width: 1040px; margin: 0 auto; padding: 56px 24px; }
 .rk-start__form { min-width: 0; margin: 0; padding: 0; border: 0; }
 .rk-start__form:disabled { opacity: 0.65; }
+.rk-start__open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rk-space-3);
+  padding: var(--rk-space-3) var(--rk-space-4);
+  border: 1px solid var(--rk-border);
+  border-radius: var(--rk-radius-lg);
+  background: var(--rk-surface);
+}
+.rk-start__open p { min-width: 0; overflow-wrap: anywhere; }
 .rk-start__intro { display: flex; flex-direction: column; gap: var(--rk-space-2); }
 .rk-start__intro h1 { font-size: var(--rk-text-2xl); }
 .rk-start__intro p { color: var(--rk-text-2); font-size: 1rem; }
@@ -122,6 +134,7 @@
   .rk-start form { min-height: 100%; max-width: none; padding: 20px 0 0; gap: 14px; }
   .rk-start__form { gap: 14px; padding: 0 16px; }
   .rk-lookup { margin: 0 16px 6px; }
+  .rk-start__open { margin: 0 16px; }
   .rk-start__intro h1 { font-size: var(--rk-text-xl); }
   .rk-start__cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .rk-panel { padding: 16px; }

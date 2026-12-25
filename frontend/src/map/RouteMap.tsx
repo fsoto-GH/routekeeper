@@ -16,15 +16,16 @@ interface Props extends RideMapState {
   onSelect: (n: number) => void;
   onMoved: () => void;
   onPlace?: (at: LatLon, reach_m: number) => void;
+  onPick?: (key: string) => void;
   onStatus: (status: MapStatus) => void;
 }
 
 /** Loaded on demand: this file brings in the map library. */
-export default function RouteMap({ base, viewKey, onSelect, onMoved, onPlace, onStatus, ...state }: Props) {
+export default function RouteMap({ base, viewKey, onSelect, onMoved, onPlace, onPick, onStatus, ...state }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<RideMap | null>(null);
-  const latest = useRef({ state, onSelect, onMoved, onPlace, onStatus });
-  latest.current = { state, onSelect, onMoved, onPlace, onStatus };
+  const latest = useRef({ state, onSelect, onMoved, onPlace, onPick, onStatus });
+  latest.current = { state, onSelect, onMoved, onPlace, onPick, onStatus };
 
   useEffect(() => {
     const container = box.current!;
@@ -36,6 +37,7 @@ export default function RouteMap({ base, viewKey, onSelect, onMoved, onPlace, on
           onSelect: (n) => latest.current.onSelect(n),
           onMoved: () => latest.current.onMoved(),
           onPlace: (at, reach_m) => latest.current.onPlace?.(at, reach_m),
+          onPick: (key) => latest.current.onPick?.(key),
           onBackground: (ok) => latest.current.onStatus(ok ? "ready" : "no-background"),
         });
         latest.current.onStatus(hasTiles ? "ready" : "no-background");
@@ -51,10 +53,10 @@ export default function RouteMap({ base, viewKey, onSelect, onMoved, onPlace, on
     };
   }, [base]);
 
-  const { drawing, selected, view, spot, markLabels, label, units, placing } = state;
+  const { drawing, selected, view, spot, places, markLabels, label, units, placing } = state;
   useEffect(() => {
-    map.current?.update({ drawing, selected, view, spot, markLabels, label, units, placing });
-  }, [drawing, selected, view, spot, markLabels, label, units, placing]);
+    map.current?.update({ drawing, selected, view, spot, places, markLabels, label, units, placing });
+  }, [drawing, selected, view, spot, places, markLabels, label, units, placing]);
 
   useEffect(() => {
     map.current?.show();

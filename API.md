@@ -69,7 +69,7 @@ interface CopyRequest {
     from_m: number; to_m: number;  // from the Comparison; the page moves them up to 20 m so that a line on the roads joins at the corner
     ride_line: LatLon[];   // as it came, or put on the roads of the map by the page
     on_roads?: boolean;    // it was put on the roads, so no wobble has to be straightened
-    names?: { from_m: number; to_m: number; name: string }[];  // roads along ride_line, in metres from its start; below 0 and past its end on the route. Used for the cues of new turns
+    names?: { from_m: number; to_m: number; name: string }[];  // roads along ride_line, in haversine metres along that line from its start; below 0 and past its end on the route. Used for the cues of new turns
   }[];
   crossings?: {              // railroad crossings of the new line to warn about
     at_m: number;            // along the new line; up to 300 m off is fine
@@ -106,6 +106,7 @@ interface Changes {          // worked out from the two routes as they are now; 
   edited_cues: (CueNote & { was: string })[];  // same place, other text or type
   check_cues: CueNote[];     // unchanged cues right where a change starts or ends; they may be wrong now
   removed_cues: CueNote[];   // places and distances of these are on the original
+  new_icons: { text: string; type: string; lat: number; lon: number; at_m: number }[];  // points of interest that the original does not have
   lost_controls: { text: string; lat: number; lon: number }[];  // not on the copy's cue sheet
 }
 interface CueNote { id: string; text: string; type: string; at_m: number; lat: number; lon: number }

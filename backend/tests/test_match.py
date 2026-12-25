@@ -183,3 +183,55 @@ def test_direction_is_left_open_when_the_samples_disagree():
     rev = m.prepare_route(*route_latlon(eight), proj=fwd.proj, reverse=True)
     rode = eight[:5] + eight[5:-1][::-1] + eight[-1:]
     assert m._direction(fwd, rev, clean_ride([ride(rode, speed=9)]), m.MatchOptions()) is None
+
+
+def test_there_and_back_with_a_detour_on_the_way_back_is_not_read_as_reverse():
+    route = [(0, 0), (20003.7, 0), (0, 0)]
+    rider = [(0, 0), (20003.7, 0), (6000, 0), (6000, 500), (5000, 500), (5000, 0), (0, 0)]
+    for seed in range(3):
+        a, _ = run(route, [ride(rider, seed=seed)])
+        assert a.direction == "forward"
+        detours = kinds(a, "detour")
+        assert len(detours) == 1 and detours[0].route_from_m == pytest.approx(34007, abs=100)
+
+
+def test_the_start_and_the_finish_by_another_road_are_detours():
+    route = [(0, 0), (10000, 0)]
+    a, _ = run(route, [ride([(0, 0), (0, 600), (2000, 600), (2000, 0), (10000, 0)])])
+    assert [d.kind for d in a.deviations] == ["detour"], a.deviations
+    assert a.deviations[0].route_from_m == pytest.approx(0, abs=1)
+    assert a.deviations[0].route_to_m == pytest.approx(2000, abs=75)
+    a, _ = run(route, [ride([(0, 0), (8000, 0), (8000, 600), (10000, 600), (10000, 0)])])
+    assert [d.kind for d in a.deviations] == ["detour"], a.deviations
+    assert a.deviations[0].route_from_m == pytest.approx(8000, abs=75)
+    assert a.deviations[0].route_to_m == pytest.approx(10000, abs=15)
+
+
+SQUARE = [(0, 0), (5000, 0), (5000, 5000), (0, 5000), (0, 0)]
+
+
+def test_a_loop_that_leaves_by_another_road_does_not_run_through_the_start():
+    a, _ = run(SQUARE, [ride([(0, 0), (0, -600), (2000, -600), (2000, 0), *SQUARE[1:]])])
+    assert a.loop and [d.kind for d in a.deviations] == ["detour"], a.deviations
+    d = a.deviations[0]
+    assert not d.crosses_start and d.route_from_m < 60 and d.route_to_m == pytest.approx(2000, abs=75)
+    a, _ = run(SQUARE, [ride([*SQUARE[:4], (0, 2000), (-600, 2000), (-600, 0), (0, 0)])])
+    assert [d.kind for d in a.deviations] == ["detour"], a.deviations
+    d = a.deviations[0]
+    assert not d.crosses_start and d.route_from_m == pytest.approx(18000, abs=75) and d.route_to_m > 19900
+
+
+def test_a_ride_that_joins_a_loop_just_before_its_start_has_no_way_around_all_of_it():
+    # Within the 50 m of the start, but it gets on the route at the end of the loop.
+    a, _ = run(SQUARE, [ride([(-40, 20), (-40, 100), (0, 100), *SQUARE])])
+    assert all(d.route_len_m < 1000 for d in kinds(a, "detour")), a.deviations
+    assert a.coverage_pct > 95
+
+
+def test_a_long_part_left_out_does_not_cost_the_rest_of_the_ride():
+    # 20 km there and back is skipped, with only 2 km to ride after it.
+    a, _ = run([(0, 0), (20000, 0), (20000, 10000), (20000, 0), (22000, 0)], [ride([(0, 0), (22000, 0)])])
+    assert a.direction == "forward"
+    left_out = [d for d in a.deviations if d.route_len_m > 15000]
+    assert len(left_out) == 1 and left_out[0].route_from_m == pytest.approx(20000, abs=100), a.deviations
+    assert left_out[0].route_to_m == pytest.approx(40000, abs=100)

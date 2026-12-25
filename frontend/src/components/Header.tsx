@@ -4,7 +4,7 @@ interface Props {
   units: Units;
   onUnits: (units: Units) => void;
   onGuide: () => void;
-  /** Given on the results screen only. */
+  /** Given everywhere but on the start screen. */
   onRestart?: () => void;
 }
 
@@ -21,8 +21,9 @@ export function Header({ units, onUnits, onGuide, onRestart }: Props) {
           <button type="button" className="rk-header__name" aria-label="routekeeper, new comparison" onClick={onRestart}>
             routekeeper
           </button>
-          <button type="button" className="rk-header__link rk-wide" onClick={onRestart}>
-            New comparison
+          <button type="button" className="rk-header__link" aria-label="New comparison" onClick={onRestart}>
+            <span className="rk-wide">New comparison</span>
+            <span className="rk-narrow">New</span>
           </button>
         </>
       ) : (

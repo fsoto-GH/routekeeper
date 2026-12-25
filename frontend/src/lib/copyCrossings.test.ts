@@ -4,7 +4,7 @@ import { comparison } from "../test/fixture";
 import { newLine, suggestions } from "./copyCrossings";
 import { lineLength } from "./geo";
 
-const at = (x: number, y = 0): LatLon => [42.5 + y / 111_320, -88.5 + x / (111_320 * Math.cos((42.5 * Math.PI) / 180))];
+const at = (x: number, y = 0): LatLon => [42.5 + y / 111_195, -88.5 + x / (111_195 * Math.cos((42.5 * Math.PI) / 180))];
 const track = [at(0), at(5000), at(10_000)];
 const route = { ...comparison.route, track, length_m: 10_000, controls: [] };
 /** 500 m to the side and back, so 1000 m longer. */
@@ -31,9 +31,17 @@ it("only offers what is missing", () => {
     crossing(7000, at(6000)), // has a cue
     crossing(9950, at(8950)), // an icon could push the control off the cue sheet
   ], line, known);
-  expect(found.map(({ id, text, cue, icon }) => [id, text, cue, icon])).toEqual([
-    ["rail-4000", "Diagonal railroad tracks!", true, true],
-    ["rail-7000", "Diagonal tracks", false, true],
-    ["rail-9950", "Railroad tracks", true, false],
+  expect(found.map(({ at_m, text, cue, icon }) => [at_m, text, cue, icon])).toEqual([
+    [4000, "Diagonal railroad tracks!", true, true],
+    [7000, "Diagonal tracks", false, true],
+    [9950, "Railroad tracks", true, false],
   ]);
+});
+
+it("names a crossing by its place, and each time the route comes by apart", () => {
+  const nothing = { route, cues: [], icons: [] };
+  const ids = (found: ReturnType<typeof crossing>[]) => suggestions(found, line, nothing).map((s) => s.id);
+  const [first, second] = ids([crossing(1000, at(1000)), crossing(8000, at(1000))]);
+  expect(first).not.toBe(second);
+  expect(ids([crossing(1200, at(1000)), crossing(8300, at(1000))])).toEqual([first, second]);
 });

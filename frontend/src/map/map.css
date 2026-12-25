@@ -40,6 +40,7 @@
 .rk-legend [data-line='ride']::before { height: 2px; background: var(--rk-map-rider); }
 .rk-legend [data-line='review']::before { background: var(--rk-map-pending); }
 .rk-legend [data-line='use']::before { background: var(--rk-map-accepted); }
+.rk-legend [data-line='rail']::before { width: 10px; height: 10px; margin: 0 4px; border: 2px solid var(--rk-map-pending); border-radius: 0; background: none; transform: rotate(45deg); }
 .rk-legend [data-line='removed']::before { height: 4px; background: radial-gradient(circle, var(--rk-map-rejected) 2px, transparent 2.5px) 0 / 8px 4px; }
 
 .rk-map__credit {
@@ -85,6 +86,13 @@
 .rk-number-mark[data-tone='use'] span { background: var(--rk-map-accepted); }
 .rk-number-mark[aria-pressed='true'] { z-index: 4; }
 .rk-number-mark:focus-visible { z-index: 5; outline-offset: -4px; }
+
+/* A railroad crossing. Under the numbers, because there can be many. */
+.rk-place-mark { z-index: 1; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; }
+.rk-place-mark span { width: 13px; height: 13px; border: 2.5px solid var(--rk-map-pending); outline: 2px solid var(--rk-map-bg); background: var(--rk-map-bg); transform: rotate(45deg); }
+.rk-place-mark[data-on] span { background: var(--rk-map-pending); }
+.rk-place-mark:focus-visible { z-index: 5; outline-offset: -3px; }
+[data-placing] .rk-place-mark { pointer-events: none; }
 
 /* A ring around the place that is being looked at. */
 .rk-spot {

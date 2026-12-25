@@ -12,13 +12,14 @@ from typing import Optional, Sequence
 import numpy as np
 
 from ..geo.core import InputError, haversine_m
-from ..geo.splice import track_along
+from ..geo.splice import shown_along
 from ..geo.trackdiff import Section, track_diff
 from .copy import MADE_FROM
-from .present import _latlon, _near, _section, controls, is_control, route_summary, short_name
+from .present import _icons, _latlon, _near, _section, controls, is_control, route_summary, short_name
 
 SAME_CUE_M = 60.0     # the same cue, moved a little
 SAME_PLACE_M = 30.0   # another text this close is the same cue, reworded
+SAME_ICON_M = 30.0
 SAME_SPOT_M = 10.0    # and right here a cue edited by hand is, also with another text and arrow
 AT_CHANGE_M = 60.0    # a kept cue this close to the end of a change may be wrong now
 ON_ROUTE_M = 100.0    # RideWithGPS attaches stops up to here
@@ -30,16 +31,6 @@ def original_of(copy: dict) -> Optional[str]:
     """The id of the route a copy was made from, which its description says."""
     found = _LINK.search(str(copy.get("description") or ""))
     return found.group(1) if found else None
-
-
-def shown_along(track: Sequence[dict]) -> np.ndarray:
-    """Distances as RideWithGPS shows them.  It measures about 0.1% longer than we do."""
-    try:
-        d = np.array([float(p["d"]) for p in track])
-    except (KeyError, TypeError, ValueError):
-        return track_along(track)
-    good = np.isfinite(d).all() and d[0] >= 0 and (np.diff(d) >= 0).all() and d[-1] > 0
-    return d - d[0] if good else track_along(track)
 
 
 def cue_ids(route: dict) -> list[str]:
@@ -110,6 +101,15 @@ def _lost_controls(original: dict, copy: dict, removed: list[dict]) -> list[dict
     return list({c["text"]: c for c in reversed(lost)}.values())[::-1]
 
 
+def _new_icons(original: dict, copy: dict, along: np.ndarray) -> list[dict]:
+    """Points of interest of the copy where the original has none."""
+    before = [(p["lat"], p["lon"]) for p in _icons(original)]
+    lat, lon = (np.array([p[k] for p in copy["track_points"]], dtype=float) for k in ("y", "x"))
+    new = [p for p in _icons(copy) if not any(haversine_m(p["lat"], p["lon"], *b) < SAME_ICON_M for b in before)]
+    out = [{**p, "at_m": round(float(along[int(haversine_m(p["lat"], p["lon"], lat, lon).argmin())]), 1)} for p in new]
+    return sorted(out, key=lambda p: p["at_m"])
+
+
 def changes(original: dict, original_id: str, copy: dict, copy_id: str) -> dict:
     if original_id == copy_id:
         raise InputError("that is the same route twice. Add the link of the original")
@@ -148,6 +148,7 @@ def changes(original: dict, original_id: str, copy: dict, copy_id: str) -> dict:
         "check_cues": [c for j, c in enumerate(now)
                        if j in kept and j not in reworded and any(abs(c["at_m"] - m) <= AT_CHANGE_M for m in ends)],
         "removed_cues": removed,
+        "new_icons": _new_icons(original, copy, new_along),
         "no_cues": bool(was) and not now,
         "lost_controls": _lost_controls(original, copy, removed) if now or not was else [],
     }

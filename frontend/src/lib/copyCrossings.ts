@@ -44,6 +44,7 @@ export function newLine({ track, length_m }: Comparison["route"], chosen: Differ
 
 /** A crossing that misses a cue, an icon on the map of RideWithGPS, or both. */
 export interface Suggestion {
+  /** Its place, so it stays the same when the line changes somewhere else. */
   id: string;
   at_m: number;
   lat: number;
@@ -62,13 +63,18 @@ export function suggestions(crossings: Crossing[], line: NewLine, { cues, icons,
     return at_m === null ? [] : [{ ...c, at_m }];
   });
   const near = (at: LatLon, p: { lat: number; lon: number }) => metresBetween(at, [p.lat, p.lon]);
+  const times = new Map<string, number>();
+  const all = crossings.map((c) => c.at_m);
   return crossings.flatMap(({ at_m, at, diagonal }) => {
-    const cue = known.find((c) => covers(c, at_m));
+    const spot = at.map((x) => x.toFixed(5)).join();
+    const time = (times.get(spot) ?? 0) + 1; // the route can come by more than once
+    times.set(spot, time);
+    const cue = known.find((c) => covers(c, at_m, all));
     const icon = icons.some((p) => near(at, p) <= (aboutRails(p.text) ? SAME_CROSSING_M : p.type === "caution" ? ANY_WARNING_M : -1));
     const crowded = [...route.controls, ...icons.filter((p) => p.type === "control")].some((c) => near(at, c) < ICON_ROOM_M);
     const wants = { cue: !cue, icon: !icon && !crowded };
     if (!wants.cue && !wants.icon) return [];
     const text = cue && aboutRails(cue.text) && cue.text.length <= 60 ? cue.text.replace(/\s+/g, " ") : diagonal ? TRACKS_DIAGONAL : TRACKS;
-    return [{ id: `rail-${Math.round(at_m)}`, at_m, lat: at[0], lon: at[1], text, ...wants }];
+    return [{ id: `rail-${spot}-${time}`, at_m, lat: at[0], lon: at[1], text, ...wants }];
   });
 }

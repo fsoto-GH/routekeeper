@@ -3,7 +3,7 @@ import type { LatLon } from "../api/types";
 
 export type XY = [number, number];
 
-const M_PER_DEG = 111_320;
+const M_PER_DEG = 111_195; // the same as the server
 
 export interface Plane {
   toXY: (p: LatLon) => XY;
@@ -34,7 +34,7 @@ export class Line {
   }
 
   /** The last point at or before a distance. */
-  private before(m: number): number {
+  before(m: number): number {
     let [lo, hi] = [0, this.along.length - 1];
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;

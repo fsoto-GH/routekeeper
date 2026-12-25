@@ -225,6 +225,7 @@ def _dt(a: Fix, b: Fix) -> Optional[float]:
 
 def _drop_spikes(pts: list[Fix], opt: CleanOptions, stats: dict) -> list[Fix]:
     out: list[Fix] = []
+    sure = False  # whether the last point kept fits with one before it
     for p in pts:
         if out:
             dt = _dt(out[-1], p)
@@ -232,10 +233,13 @@ def _drop_spikes(pts: list[Fix], opt: CleanOptions, stats: dict) -> list[Fix]:
             # Only judge speed over short intervals; long gaps are splits, not spikes.
             if dt is not None and 0 < dt <= opt.gap_s and d / dt > opt.max_speed_ms:
                 stats["spikes"] += 1
+                if not sure:
+                    out[-1] = p  # a first point is often the wrong one, before the GPS has settled
                 continue
             if dt == 0 and d > opt.stop_radius_m:
                 stats["spikes"] += 1
                 continue
+            sure = dt is None or dt <= opt.gap_s
         out.append(p)
     return out
 
@@ -276,7 +280,7 @@ def _thin(pts: list[Fix]) -> list[Fix]:
     out = [pts[0]]
     for p in pts[1:]:
         dt = _dt(out[-1], p)
-        if dt is not None and not 0 <= dt < 0.9:
+        if dt is None or not 0 <= dt < 0.9:
             out.append(p)
     return out
 
@@ -289,7 +293,7 @@ def _collapse_stops(pts: list[Fix], opt: CleanOptions, stats: dict) -> list[Fix]
     i, n = 0, len(pts)
     while i < n:
         j = i
-        while j + 1 < n and _dist(pts[i], pts[j + 1]) <= opt.stop_radius_m and pts[j + 1].time > pts[j].time:
+        while j + 1 < n and _dist(pts[i], pts[j + 1]) <= opt.stop_radius_m and (_dt(pts[j], pts[j + 1]) or 0) > 0:
             j += 1
         dt = _dt(pts[i], pts[j])
         if j > i and dt is not None and dt >= opt.stop_min_s:
@@ -319,6 +323,17 @@ def _length(pts: list[Fix]) -> float:
     return sum(_dist(a, b) for a, b in zip(pts, pts[1:]))
 
 
+def _without_overlap(segments: list[list[Fix]]) -> list[list[Fix]]:
+    """Only what comes after the part before it, because a ride recorded twice was not ridden twice."""
+    out: list[list[Fix]] = []
+    for seg in segments:
+        end = out[-1][-1].time if out else None
+        rest = [p for p in seg if end is None or p.time is None or p.time > end]
+        if rest:
+            out.append(rest)
+    return out
+
+
 def clean_ride(files: Iterable[list[list[Fix]]], options: Optional[CleanOptions] = None) -> CleanRide:
     """Clean one ride made of one or more parsed files."""
     opt = options or CleanOptions()
@@ -328,6 +343,7 @@ def clean_ride(files: Iterable[list[list[Fix]]], options: Optional[CleanOptions]
     stats["points_in"] = sum(len(s) for s in raw_segments)
     if raw_segments and all(s[0].time is not None for s in raw_segments):
         raw_segments.sort(key=lambda s: s[0].time)
+        raw_segments = _without_overlap(raw_segments)
 
     parts = [part for seg in raw_segments for part in _split(_drop_spikes(seg, opt, stats), opt, stats)]
     segments: list[np.ndarray] = []

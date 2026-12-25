@@ -1,9 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { Visibility } from "../../api/types";
 import { MAX_NAME } from "../../lib/copyRequest";
-import type { Units } from "../../lib/units";
-import { CrossingsField } from "./CrossingsField";
 import type { CopyState } from "./useCopy";
+import type { CopyCrossings } from "./useCopyCrossings";
 
 const SEE: [value: Visibility, label: string, hint: string][] = [
   ["public", "Public", "Anyone can see it right away, before you have checked the cues."],
@@ -14,12 +13,13 @@ interface Props {
   state: CopyState;
   account: string | null;
   facts: string;
-  units: Units;
   onCancel: () => void;
+  /** Go to the list of railroad crossings. */
+  onCrossings: () => void;
   onRestart: () => void;
 }
 
-export function CopyForm({ state, account, facts, units, onCancel, onRestart }: Props) {
+export function CopyForm({ state, account, facts, onCancel, onCrossings, onRestart }: Props) {
   const { name, setName, visibility, setVisibility, busy, problem, submit } = state;
   const input = useRef<HTMLInputElement>(null);
   const [nameless, setNameless] = useState(false);
@@ -68,8 +68,8 @@ export function CopyForm({ state, account, facts, units, onCancel, onRestart }: 
           </label>
         ))}
       </fieldset>
-      <CrossingsField crossings={state.crossings} units={units} disabled={busy} />
       <p>{facts}</p>
+      <CrossingsNote crossings={state.crossings} locked={busy} onCrossings={onCrossings} />
       <p className="rk-dim">
         It will be a new route on your RideWithGPS account{account && ` (${account})`}. The original stays as it is.
       </p>
@@ -92,5 +92,23 @@ export function CopyForm({ state, account, facts, units, onCancel, onRestart }: 
         {busy && "This can take up to a minute and cannot be stopped. Keep this page open."}
       </p>
     </form>
+  );
+}
+
+/** What the copy will warn about. Map icons cannot be added later, so this is the last moment to look. */
+function CrossingsNote({ crossings: { search, missing, chosen }, locked, onCrossings }: { crossings: CopyCrossings; locked: boolean; onCrossings: () => void }) {
+  const searched = Array.isArray(search);
+  if (searched && !missing.length) return null;
+  const [n, all] = [chosen.length, missing.length];
+  const text = !searched
+    ? "No railroad crossings were looked up. Map icons for them can only be added now, cues also later."
+    : n === 0
+      ? `${all === 1 ? "The railroad crossing" : `None of the ${all} railroad crossings`} without a warning ${all === 1 ? "is not" : "is"} ticked.`
+      : `Warnings at ${n} railroad crossing${n === 1 ? "" : "s"}${n < all ? `, ${all - n} not ticked` : ""}.`;
+  return (
+    <div className="rk-copy__rails">
+      <p>{text}</p>
+      {!locked && n < all + (searched ? 0 : 1) && <button type="button" className="rk-btn" onClick={onCrossings}>{searched ? "See them on the map" : "Look for crossings first"}</button>}
+    </div>
   );
 }

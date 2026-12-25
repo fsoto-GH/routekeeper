@@ -3,7 +3,7 @@ import type { LatLon } from "../api/types";
 /** [west, south, east, north] */
 export type Bounds = [number, number, number, number];
 
-const M_PER_DEG = 111_320;
+const M_PER_DEG = 111_195; // the same as the server
 
 export function boundsOf(...lines: LatLon[][]): Bounds | null {
   let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];

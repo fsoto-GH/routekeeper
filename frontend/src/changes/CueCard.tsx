@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CheckItem, CheckList } from "../lib/checks";
 import type { CueDraft, CueDrafts } from "../lib/cueDrafts";
 import { CueForm, CueSymbol } from "./CueForm";
@@ -64,6 +64,14 @@ interface RowProps {
 
 function CueRow({ item, todo, shown, draft, locked, editing, onEditing, onShow, onDraft }: RowProps) {
   const form = useRef<HTMLFormElement>(null);
+  const row = useRef<HTMLLIElement>(null);
+  const head = useRef<HTMLButtonElement>(null);
+  // The button that was pressed goes away, and the focus would go with it.
+  const stay = () => head.current?.focus({ preventScroll: true });
+  // The map can pick a row that is out of sight.
+  useEffect(() => {
+    if (shown) row.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shown]);
   const { cue } = item;
   const text = draft?.do === "edit" ? draft.text : item.text;
   const was = draft?.do === "edit" ? item.text : item.was;
@@ -77,14 +85,17 @@ function CueRow({ item, todo, shown, draft, locked, editing, onEditing, onShow, 
     onEditing(true);
   };
   const action = (label: string, draftNow: CueDraft | null, pressed?: boolean) => (
-    <button type="button" className="rk-btn" aria-label={`${label}: ${name}`} aria-pressed={pressed} disabled={locked} onClick={() => onDraft(draftNow)}>
+    <button type="button" className="rk-btn" aria-label={`${label}: ${name}`} aria-pressed={pressed} disabled={locked} onClick={() => {
+      onDraft(draftNow);
+      if (label !== "Keep") stay();
+    }}>
       {label}
     </button>
   );
 
   return (
-    <li data-draft={draft?.do} data-shown={shown || undefined} data-ticked={(todo === "tick" && ticked && !editing) || undefined}>
-      <button type="button" className="rk-cue__head" aria-pressed={shown} data-place={item.place ? true : undefined} onClick={onShow}>
+    <li ref={row} data-draft={draft?.do} data-shown={shown || undefined} data-ticked={(todo === "tick" && ticked && !editing) || undefined}>
+      <button ref={head} type="button" className="rk-cue__head" aria-pressed={shown} data-place={item.place ? true : undefined} onClick={onShow}>
         {item.place && <span className="rk-figure">{item.place}</span>}
         {item.place && <CueSymbol type={type} />}
         <span>
@@ -106,9 +117,14 @@ function CueRow({ item, todo, shown, draft, locked, editing, onEditing, onShow, 
           text={draft?.do === "edit" ? draft.text : item.suggestion ?? item.text}
           type={draft?.do === "edit" ? draft.type : cue.type}
           label={`Edit ${name}`}
-          onCancel={() => onEditing(false)}
+          blocked={locked}
+          onCancel={() => {
+            onEditing(false);
+            stay();
+          }}
           onDone={(next, kind) => {
             onEditing(false);
+            stay();
             const same = next === cue.text && kind === cue.type;
             // Whoever says it is done has checked it.
             onDraft(!same ? { do: "edit", text: next, type: kind, ticked: todo === "tick" } : todo === "tick" ? { do: "keep" } : null);

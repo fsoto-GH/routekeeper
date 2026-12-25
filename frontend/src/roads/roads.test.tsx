@@ -53,18 +53,20 @@ it("waits for the roads, then sends the line on them with the names", async () =
   expect(sent.ride_line).toEqual(line);
   expect([sent.from_m, sent.to_m]).toEqual([d.from_m - 5, d.to_m + 8]);
   expect(sent.on_roads).toBe(true);
-  const scale = d.ride_m / lineLength(d.ride_line);
-  expect(sent.names).toEqual([{ from_m: -50 * scale, to_m: 100 * scale, name: "Oak St" }]);
+  // The names are measured along the line that is sent, so nothing is scaled.
+  expect(sent.names).toEqual([{ from_m: -50, to_m: 100, name: "Oak St" }]);
 });
 
 it("can go back to the GPS line, and still sends the names", async () => {
-  show(() => Promise.resolve(answer()));
+  show(() => Promise.resolve(answer({ early_m: 5, late_m: 8 })));
   fireEvent.click(await screen.findByRole("checkbox", { name: "Follow the roads on the map" }));
   expect(box()!.checked).toBe(false);
   const sent = await sentChange();
   expect(sent.ride_line).toEqual(d.ride_line);
   expect(sent.on_roads).toBe(false);
-  expect(sent.names).toHaveLength(1);
+  // From where the GPS line starts, and in the metres of that line.
+  const scale = lineLength(d.ride_line) / (lineLength(line) - 13);
+  expect(sent.names).toEqual([{ from_m: -55 * scale, to_m: 95 * scale, name: "Oak St" }]);
 });
 
 it("says where two roads fit, and what is not on a road", async () => {
@@ -98,4 +100,15 @@ it("does not wait forever for a slow map", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("can look at the road map again after it failed", async () => {
+  let works = false;
+  show(() => (works ? Promise.resolve(answer()) : Promise.reject(new Error("offline"))));
+  const again = await screen.findByRole("button", { name: "Try the road map again" });
+  works = true;
+  fireEvent.click(again);
+  await waitFor(() => expect(box()?.checked).toBe(true));
+  expect(screen.queryByText(/could not be loaded/)).toBeNull();
+  expect((await sentChange()).on_roads).toBe(true);
 });

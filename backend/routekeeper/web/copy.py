@@ -7,6 +7,7 @@ RideWithGPS stored.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Optional, Sequence
@@ -16,7 +17,7 @@ import numpy as np
 
 from ..geo.core import WOBBLE_M, InputError, LocalProjection, haversine_m, simplify
 from ..geo.cues import CueRemap, Names, for_rwgps, point_for, remap_cues
-from ..geo.splice import Replacement, Splice, splice_track, track_along
+from ..geo.splice import Replacement, Splice, shown_along, splice_track, track_along
 from ..rwgps import RwgpsClient, RwgpsError
 from .present import is_control
 
@@ -27,6 +28,7 @@ ON_ROAD_M = 1.0         # a line from the road map only loses points it does not
 JOIN_M = 100.0          # a change must start and end this close to the route
 CROSSING_M = 60.0       # a railroad crossing has to be on the new line
 DRIFT_M = 300.0         # how far off a distance measured by the page can be
+CLOSER = 0.05
 DESCRIPTION_MAX = 16_000
 MADE_FROM = "Edited copy of https://ridewithgps.com/routes/"  # how a copy is recognised later, see changes.py
 
@@ -66,6 +68,11 @@ def _xml(text: str) -> str:
     return escape("".join(c for c in text if c >= " " or c in "\t\n"), {'"': "&quot;"})
 
 
+def _with_link(text: str, url: object) -> str:
+    """A GPX file has no other place for the link of a stop that RideWithGPS is known to read."""
+    return f"{text}\n{url}".strip() if isinstance(url, str) and url.startswith("http") and url not in text else text
+
+
 def _stops(route: dict) -> list[dict]:
     out = []
     for poi in route.get("points_of_interest") or []:
@@ -74,7 +81,7 @@ def _stops(route: dict) -> list[dict]:
         kind = poi.get("type") if isinstance(poi.get("type"), str) else poi.get("poi_type_name")
         out.append({"name": str(poi.get("name") or "").strip() or "Stop",
                     "type": "control" if is_control(poi) else str(kind or "generic").lower(),
-                    "description": str(poi.get("description") or ""),
+                    "description": _with_link(str(poi.get("description") or ""), poi.get("url")),
                     "lat": float(poi["lat"]), "lon": float(poi["lng"])})
     return out
 
@@ -98,6 +105,18 @@ def _describe(route: dict, route_id: str, changes: Sequence[Change], today: date
     return (text + (f"\n{original}" if original else ""))[:DESCRIPTION_MAX]
 
 
+def _steady_change(c: Change) -> tuple[list[list[float]], Names]:
+    """The line of a change without its wobble, and the road names measured along that."""
+    line = _steady(c.ride_line, ON_ROAD_M if c.on_roads else WOBBLE_M)
+    scale = _length(line) / max(_length(c.ride_line), 1.0)
+    return line, [(a * scale, b * scale, name) for a, b, name in c.names]
+
+
+def _length(line: Sequence[Sequence[float]]) -> float:
+    lat, lon = np.array(line, dtype=float).T
+    return float(haversine_m(lat[:-1], lon[:-1], lat[1:], lon[1:]).sum())
+
+
 def _steady(line: Sequence[tuple[float, float]], wobble_m: float) -> list[list[float]]:
     pts = np.array(line, dtype=float)
     xy = LocalProjection.around(pts[:, 0], pts[:, 1]).to_xy(pts[:, 0], pts[:, 1])
@@ -118,8 +137,10 @@ def _crossing_cues(track: Sequence[dict], crossings: Sequence[Crossing]) -> list
         t = np.clip(-(a * step).sum(1) / np.maximum((step ** 2).sum(1), 1e-9), 0.0, 1.0)
         away = np.hypot(*(a + step * t[:, None]).T)
         at = along[:-1] + t * np.diff(along)
-        # Nearest in place, but on the right pass where the line uses a road twice.
-        k = int(np.argmin(away + np.maximum(0.0, np.abs(at - c.at_m) - DRIFT_M)))
+        # Nearest in place, but on the right pass where the line uses a road twice. The distance also
+        # counts a little when it is close, for two passes that are near each other at a turnaround.
+        off = np.abs(at - c.at_m)
+        k = int(np.argmin(away + CLOSER * off + np.maximum(0.0, off - DRIFT_M)))
         if away[k] > CROSSING_M:
             raise InputError("one of the railroad crossings is not on the new line")
         if c.cue:
@@ -145,9 +166,9 @@ def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: 
             if haversine_m(float(np.interp(at, along, lat)), float(np.interp(at, along, lon)), *end) > JOIN_M:
                 raise InputError("one of the changes does not join this route")
     ordered = sorted(changes, key=lambda c: c.from_m)
-    splice = splice_track(track, [Replacement(c.from_m, min(c.to_m, float(along[-1])), _steady(c.ride_line, ON_ROAD_M if c.on_roads else WOBBLE_M))
-                                 for c in ordered])
-    cues = remap_cues(route.get("course_points") or [], track, splice, names=[c.names for c in ordered])
+    steady = [_steady_change(c) for c in ordered]
+    splice = splice_track(track, [Replacement(c.from_m, min(c.to_m, float(along[-1])), line) for c, (line, _) in zip(ordered, steady)])
+    cues = remap_cues(route.get("course_points") or [], track, splice, names=[names for _, names in steady])
     if crossings:
         cues.cues = sorted([*cues.cues, *_crossing_cues(splice.track, crossings)], key=lambda c: c["i"])
     stops = _stops(route) + [{"name": c.text, "type": "caution", "description": "", "lat": c.lat, "lon": c.lon} for c in crossings if c.icon]
@@ -166,6 +187,7 @@ def place_cues(cues: Sequence[dict], sent: Sequence[dict], stored: Sequence[dict
     same = len(sent) == len(stored) and float(haversine_m(s_lat, s_lon, t_lat, t_lon).max()) < 5.0
     out = []
     s_along, t_along = track_along(sent), track_along(stored)
+    shown = shown_along(stored)  # the measure of the cues that are there already
     scale = float(t_along[-1]) / max(float(s_along[-1]), 1.0)
     for c in cues:
         i = c["i"]
@@ -173,8 +195,8 @@ def place_cues(cues: Sequence[dict], sent: Sequence[dict], stored: Sequence[dict
             # Nearest in place, but on the right pass where the route uses a road twice.
             away = haversine_m(s_lat[i], s_lon[i], t_lat, t_lon)
             drift = np.abs(t_along - float(s_along[i]) * scale)
-            i = int(np.argmin(away + np.maximum(0.0, drift - 200.0)))
-        out.append({**c, "i": i, "x": float(t_lon[i]), "y": float(t_lat[i]), "d": round(float(t_along[i]), 1)})
+            i = int(np.argmin(away + CLOSER * drift + np.maximum(0.0, drift - 200.0)))
+        out.append({**c, "i": i, "x": float(t_lon[i]), "y": float(t_lat[i]), "d": round(float(shown[i]), 1)})
     return sorted(out, key=lambda c: c["i"])
 
 
@@ -194,15 +216,19 @@ def send_copy(client: RwgpsClient, draft: Draft, name: str, private: bool = Fals
     # From here on the route exists, so problems are reported with it, not instead of it.
     stored: dict = {}
     cues_ok = not draft.cues.cues
-    try:
-        stored = client.route(new_id)
-        visible_ok = stored.get("visibility", wanted if visible_ok else None) == wanted
-        if draft.cues.cues:
-            placed = place_cues(draft.cues.cues, draft.splice.track, stored["track_points"])
-            after = client.update_route(new_id, course_points=for_rwgps(placed))
-            cues_ok = "course_points" not in after or len(after["course_points"]) == len(placed)
-    except (RwgpsError, KeyError, ValueError, IndexError, TypeError) as e:
-        log.warning("a copy was made without its cues: %s", type(e).__name__)
+    for wait in (0.5, 2.0, 0.0):  # a copy without cues is of little use, and sending them again does no harm
+        try:
+            stored = client.route(new_id)
+            visible_ok = stored.get("visibility", wanted if visible_ok else None) == wanted
+            if draft.cues.cues:
+                placed = place_cues(draft.cues.cues, draft.splice.track, stored["track_points"])
+                after = client.update_route(new_id, course_points=for_rwgps(placed))
+                cues_ok = "course_points" not in after or len(after["course_points"]) == len(placed)
+        except (RwgpsError, KeyError, ValueError, IndexError, TypeError) as e:
+            log.warning("could not add the cues to a copy: %s", type(e).__name__)
+        if cues_ok and stored:
+            break
+        time.sleep(wait)
     return {
         "id": new_id, "url": url, "name": name,
         "length_m": round(float(stored.get("distance") or draft.splice.length_m), 1),

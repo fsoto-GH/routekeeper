@@ -116,6 +116,7 @@ class Account:
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
     monkeypatch.setattr(RwgpsClient.create_route, "__defaults__", (90, lambda s: None))
+    monkeypatch.setattr("routekeeper.web.copy.time.sleep", lambda s: None)
 
 
 def visitor(account, signed_in=True):
@@ -374,3 +375,65 @@ def test_a_route_that_doubles_back_is_told_from_a_skipped_leg(way, repeat):
     from routekeeper.compare import compare_ride
     d, = comparison(route, "1", rode, compare_ride(route, rode), None, None)["differences"]
     assert (d["kind"], d["repeat"]) == ("skip", repeat)
+
+
+class Flaky(Account):
+    """The first tries to add the cues get no answer."""
+
+    def __init__(self, times, **kw):
+        super().__init__(**kw)
+        self.left = times
+
+    def __call__(self, r):
+        if r.method == "PUT" and b"course_points" in r.content and self.left:
+            self.left -= 1
+            self.log.append((r.method, r.url.path))
+            return httpx.Response(503)
+        return super().__call__(r)
+
+
+@pytest.mark.parametrize("times, ok", [(1, True), (2, True), (3, False)])
+def test_the_cues_are_sent_again_when_that_fails(times, ok):
+    account = Flaky(times)
+    c = visitor(account)
+    r = c.post("/api/copy", json=request_for(c))
+    assert r.status_code == 200 and r.json()["cues_ok"] is ok
+    assert bool(account.new["course_points"]) is ok
+    assert sum(m == "POST" and p == "/api/v1/routes" for m, p in account.log) == 1  # never a second route
+
+
+def test_the_link_of_a_stop_is_kept_with_its_description():
+    from routekeeper.web.copy import _stops
+    stops = _stops({"points_of_interest": [
+        {"name": "Cafe", "type": "food", "lat": 41.9, "lng": -87.7, "description": "Open late", "url": "https://example.com/cafe"},
+        {"name": "Tap", "type": "water", "lat": 41.9, "lng": -87.7, "url": "javascript:1"}]})
+    assert [s["description"] for s in stops] == ["Open late\nhttps://example.com/cafe", ""]
+
+
+def test_crossings_on_both_passes_near_a_turnaround_get_a_cue_each():
+    from routekeeper.web.copy import Crossing, _crossing_cues
+    track = route_json([(0, 0), (1000, 0), (0, 0)])["track_points"]
+    for p, d in zip(track, track_along(track)):
+        p["d"] = float(d)
+    lat, lon = at(960, 0)
+    # The page measures a few metres differently.
+    cues = _crossing_cues(track, [Crossing(m, lat, lon, "Tracks", True, False) for m in (955, 1046)])
+    assert [round(c["d"]) for c in cues] == [pytest.approx(960, abs=12), pytest.approx(1040, abs=12)]
+
+
+def test_cues_carry_the_distance_that_ridewithgps_shows():
+    sent = route_json([(0, 0), (5000, 0)])["track_points"]
+    stored = [{**p, "d": float(m) * 1.002} for p, m in zip(sent, track_along(sent))]
+    i = len(sent) // 2
+    [cue] = place_cues([{"i": i, "x": sent[i]["x"], "y": sent[i]["y"], "d": 0.0, "t": "Left", "n": "x"}], sent, stored)
+    assert cue["d"] == pytest.approx(stored[i]["d"], abs=0.1)
+
+
+def test_road_names_follow_a_line_that_loses_its_wobble():
+    from routekeeper.web.copy import Change, _length, _steady_change
+    x = np.arange(0, 4000, 5.0)
+    line = PROJ.to_latlon(np.c_[x, 4 * np.sin(x / 8)]).tolist()
+    whole = _length(line)
+    steady, [(a, b, name)] = _steady_change(Change(0, 4000, line, False, [(whole / 2, whole, "Oak St")]))
+    assert _length(steady) < whole - 50
+    assert (a, b, name) == (pytest.approx(_length(steady) / 2), pytest.approx(_length(steady)), "Oak St")

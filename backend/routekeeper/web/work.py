@@ -45,8 +45,9 @@ def checked_route(route: dict) -> dict:
 
 def _local_date(fix: Fix) -> Optional[date]:
     """The date where the ride started.  Files record UTC, so estimate the offset from the longitude."""
+    summer = 4 <= fix.time.month <= 10 and fix.lat > 24 and -170 < fix.lon < 40  # where clocks go forward
     try:
-        return (fix.time + timedelta(hours=round(fix.lon / 15))).date()
+        return (fix.time + timedelta(hours=round(fix.lon / 15) + summer)).date()
     except OverflowError:
         return None
 

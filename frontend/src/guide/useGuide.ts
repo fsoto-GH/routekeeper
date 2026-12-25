@@ -29,7 +29,7 @@ export function useGuide() {
   useEffect(() => {
     const follow = (e: Event) => {
       // A link has added this step. Mark it, so that closing can go back.
-      if (e.type === "hashchange" && here().open && !ours()) window.history.replaceState({ [MARK]: true }, "", window.location.href);
+      if (e.type === "hashchange" && here().open && !ours()) window.history.replaceState({ ...window.history.state, [MARK]: true }, "", window.location.href);
       setPlace(here());
     };
     window.addEventListener("hashchange", follow);
@@ -43,7 +43,7 @@ export function useGuide() {
   const go = useCallback((section: SectionId | null) => {
     const address = addressWith(guideAddress(section));
     if (here().open) window.history.replaceState(window.history.state, "", address);
-    else window.history.pushState({ [MARK]: true }, "", address);
+    else window.history.pushState({ ...window.history.state, [MARK]: true }, "", address);
     setPlace({ open: true, section });
   }, []);
 

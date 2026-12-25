@@ -46,11 +46,11 @@ def _candidates(route: dict):
     for cue in route.get("course_points") or []:
         label = str(cue.get("n") or "").strip()
         # A generic cue counts only when it names the control, not "Depart control and continue".
-        if cue.get("y") is not None and (str(cue.get("t") or "").lower() == "control" or _NUMBERED.match(label)):
+        if cue.get("y") is not None and cue.get("x") is not None and (str(cue.get("t") or "").lower() == "control" or _NUMBERED.match(label)):
             yield float(cue["y"]), float(cue["x"]), label or "Control", cue.get("i")
     for poi in route.get("points_of_interest") or []:
         label = str(poi.get("name") or "").strip()
-        if poi.get("lat") is not None and is_control(poi):
+        if poi.get("lat") is not None and poi.get("lng") is not None and is_control(poi):
             yield float(poi["lat"]), float(poi["lng"]), label or "Control", None
 
 

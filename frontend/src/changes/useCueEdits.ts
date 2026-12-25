@@ -100,7 +100,7 @@ export function useCueEdits(copyRef: CopyRef, changes: Changes, onChanges: (c: C
     } catch (e) {
       const known = e instanceof ApiError && (e.explained || (e.status >= 300 && e.status < 500));
       const status = e instanceof ApiError ? e.status : 0;
-      if (!known) unsure.current = changes;
+      if (!known || status >= 500) unsure.current = changes;
       setProblem({ message: known ? messageOf(e) : MAYBE_SAVED, signIn: status === 401 });
       // See what is on the copy now, unless it was refused outright.
       if (status === 409 || status >= 500 || !known) reload();

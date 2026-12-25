@@ -118,7 +118,7 @@ When you stopped somewhere on the way, such as a store beside a detour, a tick b
 
 #### Follow the roads
 
-**Follow the roads on the map** puts your line on the roads instead of on the GPS points. It only does that where one road clearly fits. Where two fit, such as a road and the path beside it, or none does, the line stays on your GPS line and the page says so. Untick it to use the GPS line everywhere.
+**Follow the roads on the map** puts your line on the roads instead of on the GPS points. It only does that where one road clearly fits. Where two fit, such as a road and the path beside it, or none does, the line stays on your GPS line and the page says so. Untick it to use the GPS line everywhere. If the map could not be loaded, **Try the road map again** asks for it once more.
 
 #### Changes through the start
 
@@ -131,7 +131,7 @@ A change that runs through the start of a loop has to be made by hand on RideWit
         summary: "Colours, arrows and moving around.",
         keywords: "legend colors colours arrows zoom distance markers resize panel",
         body: `
-- The legend under the map names the lines that are on it. Arrows show the riding direction, and the dots show the distance.
+- On a wide screen, the legend under the map names the lines that are on it. Arrows show the riding direction, and the dots show the distance.
 - Click a number on the map, or a row in the list, to go there. **Show whole route** goes back.
 - On a computer, drag the edge between the list and the map to make the list wider.
 `,
@@ -166,7 +166,9 @@ Making a copy can take up to a minute. If no answer comes, look at your routes o
         summary: "Find tracks across the route and warn riders about them.",
         keywords: "rail train tracks hazard danger caution icon poi point of interest warning diagonal map",
         body: `
-**Find railroad crossings** looks on the map for tracks across the whole route. It lists the places that miss a warning. For a 400 km route it loads about 9 MB.
+**Find railroad crossings** looks on the map for tracks across the whole line of the copy. It lists the places that miss a warning, and marks them on the map. For a 400 km route it loads about 9 MB.
+
+Pick a crossing to see it on the map. Tick the ones that should get a warning in the copy. When you change a decision, it looks again and keeps your ticks.
 
 #### Cue or map icon
 
@@ -175,7 +177,7 @@ RideWithGPS has two kinds of warnings:
 - A cue is on the cue sheet, and a GPS device can announce it. It is not an icon on the map of RideWithGPS.
 - A point of interest is the icon on that map.
 
-Tick crossings while you create a copy to add both. Afterwards only the cue can be added here, because RideWithGPS does not let a personal account add map icons to a route from outside. You can still add them yourself in its route editor.
+Tick crossings before you create the copy to add both. Afterwards you can only add or remove the cue here, because RideWithGPS does not let other programs change the map icons of a personal account's route. The new icons are listed under **New map icons**, so you can look at each one.
 
 Within 160 m of a control you only get the cue, so that the icon cannot push the control off the cue sheet.
 
@@ -210,6 +212,7 @@ If you edit the copy on RideWithGPS, press **Edited it there? Read it again** to
         body: `
 - **Missing controls** are no longer on the cue sheet. Add them on RideWithGPS if riders need them.
 - **New cues** are not on the original. Tick one once you have checked it. Pick it to edit or remove it.
+- **New map icons** are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
 - **May be wrong now** are old cues right where the route changes. **Keep**, **Edit** or **Remove** each.
 - **Reworded cues** and **Removed cues** are there to look back at.
 
@@ -247,7 +250,7 @@ The page of a copy has its own address, so you can bookmark it or send it to som
 
 Nothing about the copy is stored. The page reads both routes from RideWithGPS each time, so it shows them as they are now. Cue changes that you did not save are only in the browser where you made them.
 
-A comparison is not kept. Reloading the page ends it.
+A comparison stays on the page with everything you decided, until you make another one. **Back to the comparison** on the start page goes back to it. Reloading or closing the page ends it, so the page warns you first.
 `,
       },
     ],
@@ -263,7 +266,7 @@ A comparison is not kept. Reloading the page ends it.
         body: `
 - Roads, road names and railroad tracks come from OpenStreetMap. They can be missing, old, or not the same as on the signs. A cue without a clear road name says so.
 - Distances on the page of a copy are the ones RideWithGPS shows. They are about 0.1% longer than the ones in a comparison.
-- Turns are found from the shape of your line. Three or more turns close together get one cue.
+- Turns are found from the shape of your line. Three or more turns close together get one cue. Where your line goes back the way it came, the cue says "Turn around".
 `,
       },
       {
