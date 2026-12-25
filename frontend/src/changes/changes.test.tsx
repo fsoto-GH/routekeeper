@@ -383,7 +383,7 @@ describe("adding cues", () => {
     fireEvent.click(button("Save 1 cue change to the copy"));
     await screen.findByText(/may or may not be saved/);
     await waitFor(() => expect(rows("New Cues")).toEqual(["42.5 kmGravel"]));
-    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull()); // one render later
   });
 });
 
