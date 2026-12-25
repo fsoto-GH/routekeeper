@@ -17,6 +17,7 @@ from ..geo.splice import track_along
 SKIP_RIDE_M = 200.0     # a skipped section has less riding than this
 LOOP_CLOSE_M = 500.0
 SAME_ROAD_M = 30.0      # riding this close to the route is riding on it
+AT_CONTROL_M = 100.0    # riding this close to a control is going to it
 SAME_CONTROL_M = 500.0  # a POI and a cue this close are the same control
 
 _CONTROL = re.compile(r"\bcontr[oô]le?s?\b", re.IGNORECASE)
@@ -112,11 +113,21 @@ def _ridden(line: list[tuple[float, float]], ride: CleanRide) -> bool:
     return bool(cKDTree(ridden).query(points)[0].max() <= SAME_ROAD_M)
 
 
-def _side_trips(d: Deviation) -> list[dict]:
+def _to_control(line: np.ndarray, cuts: list[tuple[int, int]], ctrls: list[dict]) -> bool:
+    """Whether leaving these parts out would miss a control that the rider went to."""
+    left = np.vstack([line[i : j + 1] for i, j in cuts])
+    kept = np.vstack([line[[i, j]] for i, j in cuts])
+    nearest = lambda part, c: float(haversine_m(part[:, 0], part[:, 1], c["lat"], c["lon"]).min())
+    return any(nearest(left, c) <= AT_CONTROL_M < nearest(kept, c) for c in ctrls)
+
+
+def _side_trips(d: Deviation, ctrls: list[dict]) -> list[dict]:
     if d.kind != "detour" or len(d.rider_latlon) < 4:
         return []
-    lat, lon = np.array(d.rider_latlon, dtype=float).T
-    return [{"cuts": [list(c) for c in t.cuts], "at_m": round(t.at_m, 1), "length_m": round(t.length_m, 1)}
+    line = np.array(d.rider_latlon, dtype=float)
+    lat, lon = line.T
+    return [{"cuts": [list(c) for c in t.cuts], "at_m": round(t.at_m, 1), "length_m": round(t.length_m, 1),
+             "turned_back": t.turned_back and not _to_control(line, t.cuts, ctrls)}
             for t in side_trips(LocalProjection.around(lat, lon).to_xy(lat, lon))]
 
 
@@ -132,7 +143,7 @@ def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[
         "route_m": d.route_len_m, "ride_m": d.rider_len_m, "max_sep_m": d.max_sep_m,
         "crosses_start": d.crosses_start, "incomplete": d.incomplete,
         "route_line": _latlon(line), "ride_line": _latlon(d.rider_latlon),
-        "side_trips": _side_trips(d),
+        "side_trips": _side_trips(d, ctrls),
         "near": _near(d.route_from_m, length, ctrls),
     }
 

@@ -1,8 +1,15 @@
 import type { Difference, SideTrip } from "../api/types";
+import { furthestAway } from "./geo";
 import { lengthText, type Units } from "./units";
 
 /** The side trips to leave out, by difference number and place in its `side_trips`. */
 export type LeftOut = Readonly<Record<number, readonly number[]>>;
+
+/** Wrong turns are left out until the user puts them back. */
+export function wrongTurns(differences: readonly Difference[]): LeftOut {
+  const of = (d: Difference) => d.side_trips.flatMap((t, i) => (t.turned_back ? [i] : []));
+  return Object.fromEntries(differences.map((d) => [d.n, of(d)]));
+}
 
 export function toggleSideTrip(leftOut: LeftOut, n: number, trip: number): LeftOut {
   const now = leftOut[n] ?? [];
@@ -14,10 +21,12 @@ export function withoutSideTrips(d: Difference, trips: readonly number[] = []): 
   const out = d.side_trips.filter((_, i) => trips.includes(i));
   if (!out.length) return d;
   const cuts = out.flatMap((t) => t.cuts);
+  const ride_line = d.ride_line.filter((_, i) => !cuts.some(([from, to]) => from < i && i < to));
   return {
     ...d,
+    ride_line,
+    max_sep_m: Math.min(d.max_sep_m, furthestAway(ride_line, d.route_line)),
     ride_m: d.ride_m - out.reduce((sum, t) => sum + t.length_m, 0),
-    ride_line: d.ride_line.filter((_, i) => !cuts.some(([from, to]) => from < i && i < to)),
   };
 }
 

@@ -65,7 +65,7 @@ export const comparison = object<Comparison>({
   differences: list(object<Omit<Difference, "on_roads" | "road_names">>({
     n: number, kind: oneOf("detour", "skip", "spur", "controle", "gap"), repeat: flag, from_m: number, to_m: number,
     route_m: number, ride_m: number, max_sep_m: number, crosses_start: flag, incomplete: flag, route_line: line, ride_line: line,
-    side_trips: list(object<SideTrip>({ cuts: list(pair), at_m: number, length_m: number })),
+    side_trips: list(object<SideTrip>({ cuts: list(pair), at_m: number, length_m: number, turned_back: flag })),
     near,
   })),
 });

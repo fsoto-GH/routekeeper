@@ -44,7 +44,7 @@ export interface Near {
   offset_m: number;
 }
 
-/** A stop on the way, within a detour. */
+/** A stop on the way or a wrong turn, within a detour. */
 export interface SideTrip {
   /** The points between the two places of each cut in `ride_line` can be left out. */
   cuts: [number, number][];
@@ -52,6 +52,8 @@ export interface SideTrip {
   at_m: number;
   /** How much shorter the line gets without it. */
   length_m: number;
+  /** Out and back along the same road, and not to a control: hardly ever meant for the route. */
+  turned_back: boolean;
 }
 
 export interface Difference {

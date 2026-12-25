@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Comparison, Copy, Difference } from "../api/types";
 import { chosenDifferences, isChange, nextToDecide, toggleDecision, toneOf, undecided, type Decision, type Decisions } from "../lib/decisions";
-import { sideTripText, toggleSideTrip, withoutSideTrips, type LeftOut } from "../lib/sideTrips";
+import { sideTripText, toggleSideTrip, withoutSideTrips, wrongTurns, type LeftOut } from "../lib/sideTrips";
 import { distance, type Units } from "../lib/units";
 import { copyFacts, copyStatus, kindText, likenessText, lowerFirst, mapLabel, rideSummary, spanText } from "../lib/wording";
 import { aroundPlace, comparisonDrawing, viewBounds, type MapBase } from "../map/mapData";
@@ -29,7 +29,7 @@ interface Props {
 
 export function ResultsScreen({ comparison, units, visible = true, onRestart, onShowCopy }: Props) {
   const { route } = comparison;
-  const [leftOut, setLeftOut] = useState<LeftOut>({});
+  const [leftOut, setLeftOut] = useState<LeftOut>(() => wrongTurns(comparison.differences));
   const [offRoads, setOffRoads] = useState<ReadonlySet<number>>(new Set());
   const trimmed = useMemo(
     () => comparison.differences.map((d) => withoutSideTrips(d, leftOut[d.n])),

@@ -42,7 +42,7 @@ interface Difference {
   incomplete: boolean;       // some ride data is missing along it
   route_line: LatLon[];      // the route section; may be empty or a single point for a spur
   ride_line: LatLon[];       // in the route's direction; empty for a gap
-  side_trips: { cuts: [number, number][]; at_m: number; length_m: number }[];  // stops on the way, in a detour. To leave one out, drop the ride_line points between the two indices of each cut; the line gets length_m shorter
+  side_trips: { cuts: [number, number][]; at_m: number; length_m: number; turned_back: boolean }[];  // stops and wrong turns, in a detour. turned_back: out and back along the same road and not to a control, so the page leaves it out at first. To leave one out, drop the ride_line points between the two indices of each cut; the line gets length_m shorter
   near: { name: string; offset_m: number };  // nearest control, Start or Finish; negative = before it
 }
 

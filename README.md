@@ -112,7 +112,7 @@ From `backend/`:
   The kind is only a guess at what was meant. Everything except a gap can be used in the edited copy.
 
   All distances are given along the route in its original direction.
-- `sidetrips.py` finds stops on the way within a detour, where the rider came back to the spot they left.
+- `sidetrips.py` finds stops and wrong turns within a detour, where the rider came back to the spot they left. Up to 1.5 km they can have any shape; up to 40 km when the way back was the way out. The page leaves out those that went back along the same road, unless they went to a control.
 - `splice.py` inserts accepted detours and added legs into the RwGPS track and maps old track indices to new ones.
 - `trackdiff.py` finds where a route and its copy differ, by lining up their track points.
 - `cues.py` carries the cue sheet over to the new track:

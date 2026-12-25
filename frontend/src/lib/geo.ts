@@ -38,8 +38,7 @@ function toSegment(p: [number, number], a: [number, number], b: [number, number]
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
-/** The point of `line` that is furthest from `other`, where a number is easiest to read. */
-export function furthestPoint(line: LatLon[], other: LatLon[]): LatLon {
+function furthest(line: LatLon[], other: LatLon[]): [point: LatLon, metres: number] {
   const flat = flatten(line[0][0]);
   const base = other.map(flat);
   let best = line[0];
@@ -50,8 +49,14 @@ export function furthestPoint(line: LatLon[], other: LatLon[]): LatLon {
     for (let i = 0; i < base.length; i++) nearest = Math.min(nearest, toSegment(p, base[Math.max(0, i - 1)], base[i]));
     if (nearest > bestDistance) [best, bestDistance] = [point, nearest];
   }
-  return best;
+  return [best, bestDistance];
 }
+
+/** The point of `line` that is furthest from `other`, where a number is easiest to read. */
+export const furthestPoint = (line: LatLon[], other: LatLon[]) => furthest(line, other)[0];
+
+/** How far `line` gets away from `other`. */
+export const furthestAway = (line: LatLon[], other: LatLon[]) => furthest(line, other)[1];
 
 /** The point halfway along a line. */
 export function middlePoint(line: LatLon[]): LatLon {

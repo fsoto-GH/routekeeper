@@ -169,7 +169,7 @@ describe("results", () => {
 
   it("leaves a side trip out of the line and its length", async () => {
     const differences = comparison.differences.map((d) =>
-      d.n === 3 ? { ...d, side_trips: [{ cuts: [[0, 4]] as [number, number][], at_m: 0, length_m: 400 }] } : d,
+      d.n === 3 ? { ...d, side_trips: [{ cuts: [[0, 4]] as [number, number][], at_m: 0, length_m: 400, turned_back: false }] } : d,
     );
     await openResults({ differences });
     const box = () => screen.queryByRole<HTMLInputElement>("checkbox", { name: "Leave out the side trip at the start (0.4 km)" });
@@ -186,6 +186,21 @@ describe("results", () => {
     expect(await screen.findByText(/^The copy will be 166.9 km/)).toBeTruthy();
     fireEvent.click(button("Keep the route"));
     expect(box()).toBeNull();
+  });
+
+  it("leaves out a wrong turn from the start, and can put it back", async () => {
+    const trip = { cuts: [[0, 4]] as [number, number][], at_m: 0, length_m: 400, turned_back: true };
+    await openResults({ differences: comparison.differences.map((d) => (d.n === 3 ? { ...d, side_trips: [trip] } : d)) });
+    const box = screen.getByRole<HTMLInputElement>("checkbox", { name: "Leave out the side trip at the start (0.4 km)" });
+    expect(box.checked).toBe(true);
+    expect(button(/^3 101.5.*\+0.3 km/)).toBeTruthy();
+    fireEvent.click(button("Use my line"));
+    fireEvent.click(button(/^5 137.5/));
+    fireEvent.click(button("Keep the route"));
+    expect(await screen.findByText(/^The copy will be 166.5 km/)).toBeTruthy();
+    fireEvent.click(button(/^3 101.5/));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Leave out the side trip/ }));
+    expect(await screen.findByText(/^The copy will be 166.9 km/)).toBeTruthy();
   });
 
   it("offers the routes compared before", async () => {

@@ -8,7 +8,7 @@ const comparison: Comparison = {
   ...fixture,
   cues: [{ text: "Left", type: "Left", at_m: 10 }],
   icons: [{ text: "Rails", type: "caution", lat: 42, lon: -88 }],
-  differences: [difference(5, { side_trips: [{ cuts: [[2, 5]], at_m: 100, length_m: 300 }] })],
+  differences: [difference(5, { side_trips: [{ cuts: [[2, 5]], at_m: 100, length_m: 300, turned_back: false }] })],
 };
 const changes: Changes = {
   copy: fixture.route, original: fixture.route, visibility: "public", editable: true, no_cues: false,

@@ -116,7 +116,7 @@ Once you have decided one, **Next to decide** goes to the next one along the rou
 
 #### Side trips
 
-When you stopped somewhere on the way, such as a store beside a detour, a tick box offers to leave that out of your line.
+When you left your line and came back to it, such as for a store or after a wrong turn, a tick box offers to leave that out. It is already ticked when you went out and back along the same road, unless that took you to a control. Untick it to keep that part.
 
 #### Follow the roads
 
