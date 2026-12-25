@@ -112,6 +112,8 @@ Each row shows where it is along the route, the nearest control, and how much lo
         body: `
 **Use my line** puts your line in the copy. **Keep the route** leaves the route as it is. Everything under **Possible route changes** needs a decision. The others stay out of the copy unless you use them.
 
+Once you have decided one, **Next to decide** goes to the next one along the route, and at the end back to any you passed over.
+
 #### Side trips
 
 When you stopped somewhere on the way, such as a store beside a detour, a tick box offers to leave that out of your line.
@@ -292,7 +294,7 @@ A comparison that takes longer than 2 minutes is stopped.
 - The route cannot be read: it may be private. Connect the account that can see it.
 - The route has changed since you compared it: compare again, because the distances no longer fit.
 - The connection has expired: connect again. What you decided on this page stays.
-- The map or the crossings do not load: check your connection and try again. Everything else works without the map.
+- The map or the crossings do not load: check your connection and try again. Everything else works without the map. If the page offers **Reload the page**, routekeeper was probably updated while the page was open.
 - The answer cannot be used, or a screen stopped working: reload the page to get its newest version. If you run routekeeper on your own computer, restart it too. Unsaved cue changes stay in this browser, but a comparison has to be made again.
 - A crossing is not found: the map may not have those tracks. [Add a cue](#guide/adding-cues) there yourself.
 `,

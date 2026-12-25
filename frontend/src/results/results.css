@@ -97,6 +97,7 @@
 .rk-item__body { display: flex; flex-direction: column; gap: 12px; padding: 4px 13px 13px 53px; }
 .rk-item--change .rk-item__body { padding: 0 14px 14px 54px; }
 .rk-item__body p { color: var(--rk-text-2); font-size: var(--rk-text-sm); }
+.rk-item__body .rk-item__next { margin: -4px 0 -8px -8px; text-align: left; }
 .rk-check { min-height: 32px; display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: var(--rk-text-sm); cursor: pointer; }
 .rk-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--rk-accent); }
 .rk-choices { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -106,7 +106,7 @@ export default function App() {
       )}
       {guide.open && (
         // A mistake in the guide only closes it.
-        <ErrorBoundary fallback={null} onError={guide.close}>
+        <ErrorBoundary fallback={null} onError={() => guide.close()}>
           <Guide section={guide.section} onGo={guide.go} onClose={guide.close} />
         </ErrorBoundary>
       )}

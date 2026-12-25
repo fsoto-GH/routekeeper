@@ -153,6 +153,20 @@ describe("results", () => {
     expect(screen.getByText(/^The copy will be 103.7 mi/)).toBeTruthy();
   });
 
+  it("goes to the next one to decide", async () => {
+    await openResults();
+    const next = () => screen.queryByRole("button", { name: /^Next to decide/ });
+    expect(next()).toBeNull();
+    fireEvent.click(button("Keep the route"));
+    expect(next()!.textContent).toMatch(/^Next to decide: 137.5 to /);
+    fireEvent.click(next()!);
+    expect(button(/^5 137.5/).getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement === button(/^5 137.5/)).toBe(true);
+    expect(next()).toBeNull();
+    fireEvent.click(button("Keep the route"));
+    expect(next()).toBeNull(); // nothing left
+  });
+
   it("leaves a side trip out of the line and its length", async () => {
     const differences = comparison.differences.map((d) =>
       d.n === 3 ? { ...d, side_trips: [{ cuts: [[0, 4]] as [number, number][], at_m: 0, length_m: 400 }] } : d,

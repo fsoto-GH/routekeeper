@@ -15,7 +15,10 @@ interface Props {
   decisions: Decisions;
   selected: boolean;
   units: Units;
+  /** The next one to decide, once this one is. */
+  next: Difference | null;
   onSelect: (n: number) => void;
+  onNext: (n: number) => void;
   onDecide: (n: number, choice: Decision) => void;
   onSideTrip: (n: number, trip: number) => void;
   onRoads: (n: number) => void;
@@ -29,14 +32,15 @@ const CHOICES: [Decision, string][] = [
 ];
 
 /** One row of the list. The selected row opens to explain itself and ask for a decision. */
-export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, decisions, selected, units, onSelect, onDecide, onSideTrip, onRoads, onRetry }: Props) {
+export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, decisions, selected, units, next, onSelect, onNext, onDecide, onSideTrip, onRoads, onRetry }: Props) {
   const item = useRef<HTMLLIElement>(null);
   const decision = decisionFor(d, decisions);
 
-  // The map can select a row that is out of sight.
+  // The map can select a row that is out of sight, and the way to the next one makes it longer.
+  const hasNext = next !== null;
   useEffect(() => {
     if (selected) item.current?.scrollIntoView?.({ block: "nearest" });
-  }, [selected]);
+  }, [selected, hasNext]);
 
   return (
     <li ref={item} className={isChange(d) ? "rk-item rk-item--change" : "rk-item"} data-selected={selected || undefined}>
@@ -88,6 +92,11 @@ export function DifferenceItem({ difference: d, sideTrips, roads, followsRoads, 
             </label>
           )}
           {canDecide(d) && decision !== "keep" && <RoadsNote text={roadsText(d, roads, followsRoads, units)} onRetry={roads === "failed" ? () => onRetry(d.n) : undefined} />}
+          {next && (
+            <button type="button" className="rk-link rk-item__next" onClick={() => onNext(next.n)}>
+              Next to decide: {spanText(next, units)}
+            </button>
+          )}
         </div>
       )}
     </li>

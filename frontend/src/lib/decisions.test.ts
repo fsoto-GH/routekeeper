@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { comparison, difference } from "../test/fixture";
-import { chosenDifferences, copyLength, decisionFor, toggleDecision, toneOf, undecided } from "./decisions";
+import { chosenDifferences, copyLength, decisionFor, nextToDecide, toggleDecision, toneOf, undecided } from "./decisions";
 
 const { differences, route } = comparison;
 
@@ -20,6 +20,17 @@ describe("decisions", () => {
     expect(toneOf(through, {})).toBe("quiet");
     expect(undecided([difference(3), through], {}).map((d) => d.n)).toEqual([3]);
     expect(chosenDifferences([through], { 5: "use" })).toEqual([]);
+  });
+
+  it("goes on to the next one along the route, then back to those passed over", () => {
+    const at = (n: number, from_m: number) => difference(3, { n, from_m });
+    const all = [at(1, 1000), difference(2, { from_m: 1500 }), at(3, 2000), at(4, 3000)];
+    const next = (n: number, decided: number[]) => nextToDecide(all.find((d) => d.n === n)!, all, Object.fromEntries(decided.map((k) => [k, "use" as const])))?.n ?? null;
+    expect(next(1, [])).toBeNull(); // decide this one first
+    expect(next(1, [1])).toBe(3);
+    expect(next(4, [3, 4])).toBe(1);
+    expect(next(4, [1, 3, 4])).toBeNull();
+    expect(next(2, [2])).toBeNull(); // did not need a decision
   });
 
   it("takes a choice back when it is made twice", () => {

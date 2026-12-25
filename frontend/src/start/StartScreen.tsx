@@ -3,7 +3,6 @@ import { LOGIN_URL } from "../api/client";
 import type { Comparison, RideSource } from "../api/types";
 import { readRouteInput } from "../lib/routeLink";
 import type { Units } from "../lib/units";
-import { preloadMap } from "../map/importMap";
 import { CopyLookup } from "./CopyLookup";
 import { rememberRoute } from "./arrival";
 import { RideCard, type RideTab } from "./RideCard";
@@ -55,7 +54,6 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !ready) return;
-    preloadMap();
     void start(routeId, ride);
   };
 

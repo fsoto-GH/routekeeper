@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Comparison, Copy, Difference } from "../api/types";
-import { chosenDifferences, isChange, toggleDecision, toneOf, undecided, type Decision, type Decisions } from "../lib/decisions";
+import { chosenDifferences, isChange, nextToDecide, toggleDecision, toneOf, undecided, type Decision, type Decisions } from "../lib/decisions";
 import { sideTripText, toggleSideTrip, withoutSideTrips, type LeftOut } from "../lib/sideTrips";
 import { distance, type Units } from "../lib/units";
 import { copyFacts, copyStatus, kindText, likenessText, lowerFirst, mapLabel, rideSummary, spanText } from "../lib/wording";
@@ -70,6 +70,10 @@ export function ResultsScreen({ comparison, units, visible = true, onRestart, on
     setSelected(n);
     setRailId(null);
     setViewKey((k) => k + 1); // back to it, even when it was already selected
+  };
+  const goToNext = (n: number) => {
+    select(n);
+    document.getElementById(`difference-${n}`)?.focus({ preventScroll: true }); // the button that was pressed goes away
   };
   const showRail = (id: string) => {
     setSelected(null);
@@ -143,7 +147,9 @@ export function ResultsScreen({ comparison, units, visible = true, onRestart, on
           decisions={decisions}
           selected={d.n === selected}
           units={units}
+          next={d.n === selected ? nextToDecide(d, differences, decisions) : null}
           onSelect={select}
+          onNext={goToNext}
           onDecide={decide}
           onSideTrip={switchSideTrip}
           onRoads={switchRoads}
@@ -203,6 +209,7 @@ export function ResultsScreen({ comparison, units, visible = true, onRestart, on
         viewKey={viewKey}
         onSelect={select}
         onShowWhole={showWhole}
+        reloadNote="Reload to get the map. You will need to compare again."
       />
       {/* A dialog that is open while its screen is hidden would block the one in front. */}
       {visible && <CopyDialog state={copy} onCrossings={goToCrossings} facts={copyFacts(route.length_m, chosen, units)} onRestart={restart} />}

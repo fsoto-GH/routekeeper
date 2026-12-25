@@ -4,7 +4,7 @@ import { Broken } from "./Broken";
 interface Props {
   /** Shown instead of the children after a mistake in the page. By default a message with ways to go on. */
   fallback?: ReactNode;
-  onError?: () => void;
+  onError?: (error: unknown) => void;
   children: ReactNode;
 }
 
@@ -17,8 +17,8 @@ export class ErrorBoundary extends Component<Props, { error: unknown; failed: bo
   static getDerivedStateFromError(error: unknown) {
     return { error, failed: true };
   }
-  componentDidCatch() {
-    this.props.onError?.();
+  componentDidCatch(error: unknown) {
+    this.props.onError?.(error);
   }
   render() {
     if (!this.state.failed) return this.props.children;

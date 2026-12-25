@@ -190,6 +190,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, faile
         onSelect={(n) => show({ section: n })}
         onPlace={placeOnMap}
         onShowWhole={() => show(null)}
+        reloadNote="Reload to get the map. Unsaved cue changes stay in this browser."
       />
     </main>
   );

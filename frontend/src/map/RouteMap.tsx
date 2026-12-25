@@ -6,7 +6,7 @@ import type { MapBase } from "./mapData";
 import { readToken } from "./mapStyles";
 import { RideMap, type RideMapState } from "./rideMap";
 
-export type MapStatus = "loading" | "ready" | "no-background" | "failed";
+export type MapStatus = "loading" | "ready" | "no-background" | "failed" | "not-loaded";
 
 interface Props extends RideMapState {
   /** The map starts over when this is another object. */

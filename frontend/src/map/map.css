@@ -20,8 +20,8 @@
   background: var(--rk-bg);
   font-size: var(--rk-text-sm);
 }
-.rk-map__notice:empty { display: none; }
-.rk-map__notice--only { inset: 0; max-width: none; display: grid; place-content: center; padding: 24px; text-align: center; background: none; }
+.rk-map__notice:has(> p:only-child:empty) { display: none; }
+.rk-map__notice--only { inset: 0; max-width: none; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: none; }
 
 .rk-legend {
   position: absolute;
@@ -129,7 +129,7 @@
 @media (max-width: 700px) {
   .rk-map { border-left: 0; border-bottom: 1px solid var(--rk-border); }
   .rk-map__whole { left: 12px; top: 12px; padding: 0 14px; }
-  .rk-map__notice { right: 12px; top: 12px; max-width: calc(100% - 160px); padding: 6px 10px; }
+  .rk-map__notice:not(.rk-map__notice--only) { right: 12px; top: 12px; max-width: calc(100% - 160px); padding: 6px 10px; }
   .rk-legend { display: none; }
   .rk-map__credit { font-size: 0.6875rem; }
 }

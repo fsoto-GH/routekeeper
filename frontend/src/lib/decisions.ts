@@ -40,6 +40,13 @@ export function undecided(differences: Difference[], decisions: Decisions): Diff
   return differences.filter((d) => needsDecision(d) && !decisionFor(d, decisions));
 }
 
+/** Where to go once `d` is decided: the next one along the route, and at the end back to those that were passed over. */
+export function nextToDecide(d: Difference, differences: Difference[], decisions: Decisions): Difference | null {
+  if (!needsDecision(d) || !decisionFor(d, decisions)) return null;
+  const left = undecided(differences, decisions).sort((a, b) => a.from_m - b.from_m);
+  return left.find((x) => x.from_m >= d.from_m) ?? left[0] ?? null;
+}
+
 /** The differences to put in the edited copy, in route order. */
 export function chosenDifferences(differences: Difference[], decisions: Decisions): Difference[] {
   return differences.filter((d) => decisionFor(d, decisions) === "use");

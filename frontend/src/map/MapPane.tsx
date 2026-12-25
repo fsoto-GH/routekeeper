@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import type { LatLon } from "../api/types";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import type { Units } from "../lib/units";
-import { importMap } from "./importMap";
+import { importMap, MapNotLoaded } from "./importMap";
 import type { MapBase } from "./mapData";
 import type { RideMapState } from "./rideMap";
 import type { MapStatus } from "./RouteMap";
@@ -13,7 +13,8 @@ const RouteMap = lazy(importMap);
 const NOTICE: Partial<Record<MapStatus, string>> = {
   loading: "Loading the map...",
   "no-background": "The background map could not be loaded.",
-  failed: "The map cannot be shown here. The list still has every difference.",
+  failed: "The map cannot be shown here. The list still has everything.",
+  "not-loaded": "The map could not be loaded. routekeeper may have been updated since you opened this page.",
 };
 
 /** Explains a colour: which line it is, and what it is called here. */
@@ -30,17 +31,19 @@ interface Props extends RideMapState {
   /** One of `places` was picked. */
   onPick?: (key: string) => void;
   onShowWhole: () => void;
+  /** What reloading the page does to this screen. */
+  reloadNote: string;
 }
 
-export function MapPane({ onShowWhole, legend, ...map }: Props) {
+export function MapPane({ onShowWhole, legend, reloadNote, ...map }: Props) {
   const [status, setStatus] = useState<MapStatus>("loading");
   const [movedIn, setMovedIn] = useState<number | null>(null);
-  const works = status !== "failed";
+  const works = status !== "failed" && status !== "not-loaded";
   const away = map.selected !== null || map.spot !== null || movedIn === map.viewKey;
 
   return (
     <section className="rk-map" aria-label="Map">
-      <ErrorBoundary fallback={null} onError={() => setStatus("failed")}>
+      <ErrorBoundary fallback={null} onError={(e) => setStatus(e instanceof MapNotLoaded ? "not-loaded" : "failed")}>
         <Suspense fallback={null}>
           <RouteMap {...map} onMoved={() => setMovedIn(map.viewKey)} onStatus={setStatus} />
         </Suspense>
@@ -51,7 +54,15 @@ export function MapPane({ onShowWhole, legend, ...map }: Props) {
           <span className="rk-narrow">Whole route</span>
         </button>
       )}
-      <p role="status" className={`rk-map__notice${works ? "" : " rk-map__notice--only"}`}>{NOTICE[status]}</p>
+      <div className={`rk-map__notice${works ? "" : " rk-map__notice--only"}`}>
+        <p role="status">{NOTICE[status]}</p>
+        {status === "not-loaded" && (
+          <>
+            <p>{reloadNote}</p>
+            <button type="button" className="rk-btn" onClick={() => window.location.reload()}>Reload the page</button>
+          </>
+        )}
+      </div>
       {works && <Legend items={legend} />}
       {works && (
         <p className="rk-map__credit">
