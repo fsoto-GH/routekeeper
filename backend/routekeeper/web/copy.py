@@ -7,6 +7,7 @@ RideWithGPS stored.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -68,8 +69,15 @@ def _xml(text: str) -> str:
     return escape("".join(c for c in text if c >= " " or c in "\t\n"), {'"': "&quot;"})
 
 
+# Signed in, RideWithGPS gives the address of its own record of a stop as `url`, not the stop's website.
+_OWN_RECORD = re.compile(r"\s*https?://(?:www\.)?ridewithgps\.com/api/\S*")
+
+
 def _with_link(text: str, url: object) -> str:
     """A GPX file has no other place for the link of a stop that RideWithGPS is known to read."""
+    text = _OWN_RECORD.sub("", text)  # copies made up to December 25, 2026 have it in the text
+    if isinstance(url, str) and _OWN_RECORD.match(url):
+        return text
     return f"{text}\n{url}".strip() if isinstance(url, str) and url.startswith("http") and url not in text else text
 
 

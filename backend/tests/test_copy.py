@@ -410,6 +410,16 @@ def test_the_link_of_a_stop_is_kept_with_its_description():
     assert [s["description"] for s in stops] == ["Open late\nhttps://example.com/cafe", ""]
 
 
+def test_the_address_of_ridewithgps_own_record_of_a_stop_is_not_a_link_for_riders():
+    from routekeeper.web.copy import _stops
+    own = "https://ridewithgps.com/api/v1/points_of_interest/123.json"
+    stop = {"type": "caution", "lat": 41.9, "lng": -87.7, "url": own}
+    stops = _stops({"points_of_interest": [
+        {**stop, "name": "Tracks", "description": None}, {**stop, "name": "Rough road", "description": "For a mile"},
+        {**stop, "name": "Copied before", "description": f"For a mile\n{own}"}]})
+    assert [s["description"] for s in stops] == ["", "For a mile", "For a mile"]
+
+
 def test_crossings_on_both_passes_near_a_turnaround_get_a_cue_each():
     from routekeeper.web.copy import Crossing, _crossing_cues
     track = route_json([(0, 0), (1000, 0), (0, 0)])["track_points"]
