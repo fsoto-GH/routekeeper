@@ -12,7 +12,7 @@ from typing import Optional, Sequence
 import numpy as np
 
 from ..geo.core import InputError, haversine_m
-from ..geo.cues import TURN_TYPES, for_rwgps
+from ..geo.cues import TURN_TYPES, for_rwgps, point_for
 from ..rwgps import RwgpsClient, RwgpsError
 from .changes import cue_ids, original_of, shown_along
 from .copy import RouteChanged
@@ -20,7 +20,6 @@ from .work import checked_route
 
 TYPES = {"Straight", "Generic", "Danger", "Food", *TURN_TYPES.values()}
 SAME_PLACE_M = 60.0   # a new cue has to be on the line where the visitor saw it
-NEAR_POINT_M = 15.0
 
 
 @dataclass
@@ -40,7 +39,7 @@ class NewCue:
 
 
 def placed(track: Sequence[dict], new: Sequence[NewCue]) -> list[dict]:
-    """A cue sits on a point of the line.  Between points, the one before is taken: early beats late."""
+    """A cue sits on a point of the line."""
     along = shown_along(track)
     lat, lon = (np.array([p[k] for p in track], dtype=float) for k in ("y", "x"))
     out = []
@@ -50,9 +49,7 @@ def placed(track: Sequence[dict], new: Sequence[NewCue]) -> list[dict]:
         if haversine_m(float(np.interp(c.at_m, along, lat)), float(np.interp(c.at_m, along, lon)), c.lat, c.lon) > SAME_PLACE_M:
             raise RouteChanged("The line of the copy was changed on RideWithGPS in the meantime, so nothing was saved. "
                                "Remove the cues you added and place them again.")
-        i = int(np.abs(along - c.at_m).argmin())
-        if abs(along[i] - c.at_m) > NEAR_POINT_M:
-            i = max(0, int(np.searchsorted(along, c.at_m, side="right")) - 1)
+        i = point_for(along, c.at_m)
         out.append({"i": i, "x": float(lon[i]), "y": float(lat[i]), "d": round(float(along[i]), 1),
                     "t": c.type, "n": c.text, "_e": 1})
     return out

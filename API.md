@@ -48,6 +48,8 @@ interface Difference {
 
 interface Comparison {
   route: RouteSummary;
+  cues: { text: string; type: string; at_m: number }[];                // the route's cue sheet
+  icons: { text: string; type: string; lat: number; lon: number }[];   // its points of interest, which RideWithGPS shows on its map
   ride: { name: string | null; date: string | null; length_m: number; lines: LatLon[][] };
   direction: 'forward' | 'reverse';
   start_m: number | null;    // where on the route the ride began
@@ -68,6 +70,13 @@ interface CopyRequest {
     ride_line: LatLon[];   // as it came, or put on the roads of the map by the page
     on_roads?: boolean;    // it was put on the roads, so no wobble has to be straightened
     names?: { from_m: number; to_m: number; name: string }[];  // roads along ride_line, in metres from its start; below 0 and past its end on the route. Used for the cues of new turns
+  }[];
+  crossings?: {              // railroad crossings of the new line to warn about
+    at_m: number;            // along the new line; up to 300 m off is fine
+    lat: number; lon: number;  // within 60 m of the new line, 422 otherwise
+    text: string;            // up to 128 characters
+    cue: boolean;            // add a Danger cue
+    icon: boolean;           // add a caution point of interest. For a personal account this is only possible while a copy is made
   }[];
 }
 

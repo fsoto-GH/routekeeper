@@ -3,6 +3,7 @@ import type { Units } from "../lib/units";
 interface Props {
   units: Units;
   onUnits: (units: Units) => void;
+  onGuide: () => void;
   /** Given on the results screen only. */
   onRestart?: () => void;
 }
@@ -12,7 +13,7 @@ const NAMES: [Units, string][] = [
   ["mi", "Miles"],
 ];
 
-export function Header({ units, onUnits, onRestart }: Props) {
+export function Header({ units, onUnits, onGuide, onRestart }: Props) {
   return (
     <header className="rk-header" data-screen={onRestart ? "results" : "start"}>
       {onRestart ? (
@@ -27,6 +28,7 @@ export function Header({ units, onUnits, onRestart }: Props) {
       ) : (
         <span className="rk-header__name">routekeeper</span>
       )}
+      <button type="button" className="rk-header__link rk-header__guide" onClick={onGuide}>Guide</button>
       <div className="rk-units" role="group" aria-label="Units">
         {NAMES.map(([unit, name]) => (
           <button key={unit} type="button" aria-label={`${unit}, ${name}`} aria-pressed={units === unit} onClick={() => onUnits(unit)}>

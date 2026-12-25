@@ -176,6 +176,47 @@ def test_road_names_reach_the_cue_sheet():
     assert c.post("/api/copy", json=wanted).status_code == 400
 
 
+def test_railroad_crossings_get_a_cue_an_icon_or_both():
+    account = Account()
+    c = visitor(account)
+    crossing = lambda m, x, y, text, **more: {"at_m": m, "lat": at(x, y)[0], "lon": at(x, y)[1], "text": text, "cue": True, "icon": True, **more}
+    wanted = request_for(c)
+    wanted["crossings"] = [crossing(2010, 2000, 0, " Railroad\n tracks "), crossing(2600, 2500, 0, "Icon only", cue=False),
+                           crossing(3000, 3000, 0, "Cue only", icon=False)]
+    assert c.post("/api/copy", json=wanted).status_code == 200
+    ours = {x["n"]: x for x in account.new["course_points"] if x["t"] == "Danger"}
+    assert set(ours) == {"Railroad tracks", "Cue only"}
+    where = at(2000, 0)
+    assert haversine_m(ours["Railroad tracks"]["y"], ours["Railroad tracks"]["x"], *where) < 16
+    order = [x["i"] for x in account.new["course_points"]]
+    assert order == sorted(order)
+    icons = [(p["name"], round(p["lat"], 5)) for p in account.new["points_of_interest"] if p["type"] == "caution"]
+    assert icons == [("Railroad tracks", round(where[0], 5)), ("Icon only", round(at(2500, 0)[0], 5))]
+    assert len(account.new["points_of_interest"]) == 6  # with the four of the original
+
+    account.new = None
+    wanted.update(attempt="b" * 32, crossings=[crossing(2000, 2000, 500, "Railroad tracks")])
+    r = c.post("/api/copy", json=wanted)
+    assert r.status_code == 422 and "not on the new line" in r.json()["detail"] and account.new is None
+
+
+def test_a_crossing_is_put_on_the_right_pass():
+    from routekeeper.web.copy import Crossing, _crossing_cues
+    track = route_json([(0, 0), (5000, 0), (0, 0)])["track_points"]
+    for p, d in zip(track, track_along(track)):
+        p["d"] = float(d)
+    lat, lon = at(1000, 0)
+    cues = _crossing_cues(track, [Crossing(m, lat, lon, "x", True, False) for m in (1040, 8950)])
+    assert [x["d"] for x in cues] == pytest.approx([1000, 9000], abs=20)
+
+
+def test_a_comparison_tells_which_cues_and_icons_there_are():
+    found = compare(visitor(Account()), [("r.gpx", gpx(DETOUR))]).json()
+    assert [(x["text"], x["type"]) for x in found["cues"]][:2] == [("Main St", "Straight"), ("Keep going on Main St", "Right")]
+    assert found["cues"][0]["at_m"] == pytest.approx(1000, abs=15)
+    assert [(x["text"], x["type"]) for x in found["icons"]][1:3] == [("Bridge cafe", "food"), ("Control 2", "control")]
+
+
 def test_the_line_joins_the_route_exactly():
     # A long straight road with only two vertices: the change must not cut across it.
     track = [{"x": at(x, y)[1], "y": at(x, y)[0]} for x, y in [(0, 0), (10_000, 0), (10_000, 5000)]]

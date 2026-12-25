@@ -137,13 +137,29 @@ def _difference(d: Deviation, track: list[dict], along: np.ndarray, ctrls: list[
     }
 
 
+def _cue_notes(route: dict, along: np.ndarray) -> list[dict]:
+    return [{"text": str(c.get("n") or "").strip(), "type": str(c.get("t") or "Generic"), "at_m": round(float(along[c["i"]]), 1)}
+            for c in route.get("course_points") or [] if isinstance(c.get("i"), int) and 0 <= c["i"] < len(along)]
+
+
+def _icons(route: dict) -> list[dict]:
+    """The points of interest, which RideWithGPS shows as icons on its map."""
+    out = []
+    for p in route.get("points_of_interest") or []:
+        if p.get("lat") is not None and p.get("lng") is not None:
+            kind = p.get("type") if isinstance(p.get("type"), str) else p.get("poi_type_name")
+            out.append({"text": str(p.get("name") or "").strip(), "type": str(kind or "generic").lower(),
+                        "lat": round(float(p["lat"]), 5), "lon": round(float(p["lng"]), 5)})
+    return out
+
+
 def comparison(route: dict, route_id: Optional[str], ride: CleanRide, result: Analysis,
                ride_name: Optional[str], ride_date: Optional[date | datetime]) -> dict:
     summary = route_summary(route, route_id)
     along = track_along(route["track_points"])
     steps = [haversine_m(s[:-1, 0], s[:-1, 1], s[1:, 0], s[1:, 1]).sum() for s in ride.segments]
     return {
-        "route": summary,
+        "route": summary, "cues": _cue_notes(route, along), "icons": _icons(route),
         "ride": {
             "name": ride_name, "date": ride_date.strftime("%Y-%m-%d") if ride_date else None,
             "length_m": round(float(sum(steps)), 1), "lines": [_latlon(s) for s in ride.segments],

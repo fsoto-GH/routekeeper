@@ -5,6 +5,7 @@ import { sideTripText, toggleSideTrip, withoutSideTrips, type LeftOut } from "..
 import type { Units } from "../lib/units";
 import { copyFacts, copyStatus, kindText, likenessText, lowerFirst, mapLabel, rideSummary, spanText } from "../lib/wording";
 import { comparisonDrawing, viewBounds, type MapBase } from "../map/mapData";
+import { HelpLink } from "../guide/HelpLink";
 import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import { useRoads } from "../roads/useRoads";
@@ -114,7 +115,7 @@ export function ResultsScreen({ comparison, units, onRestart, onShowCopy }: Prop
           {differences.length === 0 && <p>No differences found. Your ride followed the route.</p>}
           {differences.length > 0 && (
             <section aria-labelledby="changes-title">
-              <h2 id="changes-title">Possible route changes</h2>
+              <div className="rk-titled"><h2 id="changes-title">Possible route changes</h2><HelpLink to="differences" /></div>
               {changes.length ? list(changes) : <p className="rk-dim">None found.</p>}
             </section>
           )}
@@ -148,7 +149,7 @@ export function ResultsScreen({ comparison, units, onRestart, onShowCopy }: Prop
         onSelect={select}
         onShowWhole={showWhole}
       />
-      <CopyDialog state={copy} facts={copyFacts(route.length_m, chosen, units)} onRestart={onRestart} />
+      <CopyDialog state={copy} units={units} facts={copyFacts(route.length_m, chosen, units)} onRestart={onRestart} />
     </main>
   );
 }

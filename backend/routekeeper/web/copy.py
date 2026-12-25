@@ -15,7 +15,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from ..geo.core import WOBBLE_M, InputError, LocalProjection, haversine_m, simplify
-from ..geo.cues import CueRemap, Names, for_rwgps, remap_cues
+from ..geo.cues import CueRemap, Names, for_rwgps, point_for, remap_cues
 from ..geo.splice import Replacement, Splice, splice_track, track_along
 from ..rwgps import RwgpsClient, RwgpsError
 from .present import is_control
@@ -25,6 +25,8 @@ log = logging.getLogger("routekeeper")
 STEP_M = 25.0           # but points stay this close together, for elevation and cues
 ON_ROAD_M = 1.0         # a line from the road map only loses points it does not need
 JOIN_M = 100.0          # a change must start and end this close to the route
+CROSSING_M = 60.0       # a railroad crossing has to be on the new line
+DRIFT_M = 300.0         # how far off a distance measured by the page can be
 DESCRIPTION_MAX = 16_000
 MADE_FROM = "Edited copy of https://ridewithgps.com/routes/"  # how a copy is recognised later, see changes.py
 
@@ -36,6 +38,17 @@ class Change:
     ride_line: list[tuple[float, float]]
     on_roads: bool = False   # the line follows a road map, so there is no wobble to take out
     names: Names = ()
+
+
+@dataclass
+class Crossing:
+    """A railroad crossing to warn about: with a cue, an icon on the map, or both."""
+    at_m: float   # along the new line, as measured by the page
+    lat: float
+    lon: float
+    text: str
+    cue: bool
+    icon: bool
 
 
 @dataclass
@@ -96,7 +109,27 @@ def _steady(line: Sequence[tuple[float, float]], wobble_m: float) -> list[list[f
     return out
 
 
-def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: Sequence[Change], today: date) -> Draft:
+def _crossing_cues(track: Sequence[dict], crossings: Sequence[Crossing]) -> list[dict]:
+    lat, lon, along = (np.array([p[k] for p in track], dtype=float) for k in ("y", "x", "d"))
+    out = []
+    for c in crossings:
+        xy = LocalProjection(c.lat, c.lon).to_xy(lat, lon)
+        a, step = xy[:-1], np.diff(xy, axis=0)
+        t = np.clip(-(a * step).sum(1) / np.maximum((step ** 2).sum(1), 1e-9), 0.0, 1.0)
+        away = np.hypot(*(a + step * t[:, None]).T)
+        at = along[:-1] + t * np.diff(along)
+        # Nearest in place, but on the right pass where the line uses a road twice.
+        k = int(np.argmin(away + np.maximum(0.0, np.abs(at - c.at_m) - DRIFT_M)))
+        if away[k] > CROSSING_M:
+            raise InputError("one of the railroad crossings is not on the new line")
+        if c.cue:
+            i = point_for(along, float(at[k]))
+            out.append({"i": i, "x": float(lon[i]), "y": float(lat[i]), "d": float(along[i]), "t": "Danger", "n": c.text, "_e": 1})
+    return out
+
+
+def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: Sequence[Change], today: date,
+               crossings: Sequence[Crossing] = ()) -> Draft:
     track = route["track_points"]
     along = track_along(track)
     if abs(float(along[-1]) - length_m) > 1.0:
@@ -115,7 +148,9 @@ def draft_copy(route: dict, route_id: str, length_m: float, name: str, changes: 
     splice = splice_track(track, [Replacement(c.from_m, min(c.to_m, float(along[-1])), _steady(c.ride_line, ON_ROAD_M if c.on_roads else WOBBLE_M))
                                  for c in ordered])
     cues = remap_cues(route.get("course_points") or [], track, splice, names=[c.names for c in ordered])
-    stops = _stops(route)
+    if crossings:
+        cues.cues = sorted([*cues.cues, *_crossing_cues(splice.track, crossings)], key=lambda c: c["i"])
+    stops = _stops(route) + [{"name": c.text, "type": "caution", "description": "", "lat": c.lat, "lon": c.lon} for c in crossings if c.icon]
     return Draft(splice, cues, stops, _gpx(name, splice.track, stops),
                  _describe(route, route_id, ordered, today))
 

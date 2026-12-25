@@ -3,7 +3,8 @@ import type { CueNote, LatLon, RouteSummary } from "../api/types";
 import { isAdded, type AddedCue, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
 import { placeAt } from "../lib/onRoute";
 import { distance, PER_UNIT, type Units } from "../lib/units";
-import { missingCrossings, type RailCue } from "../lib/railCues";
+import { findText, missingCrossings, nothingText, type RailCue } from "../lib/railCues";
+import { HelpLink } from "../guide/HelpLink";
 import { useCrossings } from "../roads/useCrossings";
 import { CueForm, CueSymbol } from "./CueForm";
 
@@ -46,6 +47,7 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
         <div className="rk-checklist__title">
           <h3>Railroad crossings</h3>
           {missing.length > 0 && <span className="rk-checklist__count">{missing.length}</span>}
+          <HelpLink to="railroad-crossings" />
         </div>
         <p className="rk-dim" role="status">{railText(search, all.length, missing.length, copy.length_m)}</p>
         {missing.length > 0 && (
@@ -109,16 +111,13 @@ function newId(drafts: CueDrafts): string {
   return `new-${n}`;
 }
 
-const MB_PER_M = 9 / 400_000; // measured on a 400 km route
-
 function railText(search: unknown, all: number, missing: number, length_m: number): string {
   if (search === "busy") return "Reading the map along the whole route...";
   if (search === "failed") return "The map could not be read.";
-  if (!Array.isArray(search)) return `Finds where the map has tracks across the route, and lists the places without a cue. This loads about ${Math.ceil(length_m * MB_PER_M)} MB.`;
-  if (!all) return "The map has no tracks that the route crosses at road level.";
+  if (!Array.isArray(search)) return findText(length_m);
+  if (!missing) return nothingText(all, "a cue");
   const have = all - missing;
-  if (!missing) return all === 1 ? "The one crossing on the map has a cue." : `All ${all} crossings on the map have a cue.`;
-  return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them.`;
+  return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them. A cue is on the cue sheet, not on the RideWithGPS map.`;
 }
 
 interface RowProps {

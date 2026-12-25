@@ -52,6 +52,7 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 - Your line is put on the roads of the background map where one road clearly fits (within 18 m and in the same direction). It stays on the GPS line where the map has no road, and where two roads fit, such as a road and the bike path beside it; the page says so. "Follow the roads on the map" turns this off for a difference, and the GPS line then only has wobble up to 5 m straightened.
 - New turns get road names from the same map data (OpenStreetMap, through OpenFreeMap). They can be missing or spelled differently from the signs, so check them. Turns without a clear name say "(check road name)".
 - The roads are looked up by the browser (`frontend/src/roads/`), from the same tiles the map is drawn with. When that fails or takes over 20 seconds, the GPS line is used.
+- While you create the copy, the page can look for railroad crossings along the new line. Each one you tick gets what it is missing: a cue (on the cue sheet) and a caution point of interest (the icon on RideWithGPS's own map). A personal account can only add those icons while a route is created, so afterwards only cues can be added. Within 160 m of a control no icon is offered, because RideWithGPS spaces such points and could drop the control from the cue sheet. Adding the icons is tested only against a stand-in.
 - A stop on the way (up to 1.5 km, coming back to where it began) can be left out of a change. The page offers this where it finds one.
 - New turns get a cue without a road name. Three or more turns close together get one cue.
 - After the copy is made, a page shows what changed and what to check, and each row goes to its place on the map. It has its own address (`/?changes=<copy>`) and works again later: nothing is stored, it compares the two routes as they are then. The copy's description says which route it came from. Without that, the page asks for it.
@@ -63,6 +64,10 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 - A change that runs through the start of a loop has to be made by hand.
 
 The requests and answers are described in [API.md](API.md).
+
+When something fails, the page says so and keeps working. `frontend/src/api/shapes.ts` checks every answer of the server, so an answer with a part missing gives a message (the console names the part); a new field in `types.ts` needs a check there. The usual cause is a page that is newer than the running server: restart the server after a backend change. A mistake in the page itself replaces only that screen (`ErrorBoundary.tsx`).
+
+The page has a guide for visitors, at `#guide`, with an address for each topic. Its text is in `frontend/src/guide/content.ts`; change it together with the feature it describes. A test checks its links and that every label it names is still on the page.
 
 The comparison may move into the browser later. [BROWSER_COMPARISON.md](BROWSER_COMPARISON.md) lists what to test first.
 

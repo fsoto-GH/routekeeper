@@ -8,6 +8,7 @@ import { passesOf, placeAt } from "../lib/onRoute";
 import { change, lengthText, type Units } from "../lib/units";
 import { placeText, sectionText, spanText } from "../lib/wording";
 import { aroundPlace, changesDrawing, type MapBase } from "../map/mapData";
+import { HelpLink } from "../guide/HelpLink";
 import { SideResizer } from "../components/SideResizer";
 import { MapPane, type LegendItem } from "../map/MapPane";
 import { useNameHints } from "../roads/useNameHints";
@@ -96,7 +97,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
             <p role="alert" className="rk-alert">This copy has no cue sheet. Add the cues on RideWithGPS.</p>
           )}
           <section aria-labelledby="sections-title">
-            <h2 id="sections-title">What changed</h2>
+            <div className="rk-titled"><h2 id="sections-title">What changed</h2><HelpLink to="checking" /></div>
             {sections.length === 0 && <p className="rk-dim">The line is the same as the original.</p>}
             <ul className="rk-items">
               {sections.map((s) => (
@@ -106,7 +107,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
           </section>
           {cueLists.length > 0 && (
             <section aria-labelledby="checks-title">
-              <h2 id="checks-title">{cueLists.some((l) => l.open) ? "Check before you share it" : "Cues"}</h2>
+              <div className="rk-titled"><h2 id="checks-title">{cueLists.some((l) => l.open) ? "Check before you share it" : "Cues"}</h2><HelpLink to="cues" /></div>
               {cueLists.map((list) => (
                 <CueCard
                   key={list.title}
@@ -123,7 +124,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, failed, units, 
           )}
           {changes.editable && !changes.no_cues && (
             <section aria-labelledby="add-title">
-              <h2 id="add-title">Add cues</h2>
+              <div className="rk-titled"><h2 id="add-title">Add cues</h2><HelpLink to="adding-cues" /></div>
               <AddCues
                 copy={copy}
                 cues={changes.cues}

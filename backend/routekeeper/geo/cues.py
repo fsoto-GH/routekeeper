@@ -37,6 +37,15 @@ def _nearest_vertex(track: Sequence[dict], x: float, y: float) -> int:
     return int(np.argmin((lon - x) ** 2 + (lat - y) ** 2))
 
 
+NEAR_POINT_M = 15.0
+
+
+def point_for(along: np.ndarray, at_m: float) -> int:
+    """The point of the line for a cue at a distance.  Between points, the one before is taken: early beats late."""
+    i = int(np.abs(along - at_m).argmin())
+    return i if abs(along[i] - at_m) <= NEAR_POINT_M else max(0, int(np.searchsorted(along, at_m, side="right")) - 1)
+
+
 def _turns(xy: np.ndarray, window_m: float = 50.0, min_deg: float = 45.0, merge_m: float = 40.0):
     """(along, signed degrees) of turns along a polyline. Negative = left.
 

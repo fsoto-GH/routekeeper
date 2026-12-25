@@ -5,7 +5,7 @@ import type { Crossing } from "./crossings";
 export type CrossingSearch = "idle" | "busy" | "failed" | Crossing[];
 
 /** Looks along the whole route, so only when the visitor asks: it reads a lot of the map. */
-export function useCrossings(route: RouteSummary): { search: CrossingSearch; find: () => void } {
+export function useCrossings(route: Pick<RouteSummary, "track" | "length_m">): { search: CrossingSearch; find: () => void } {
   const [search, setSearch] = useState<CrossingSearch>("idle");
   const turn = useRef(0);
   const { track, length_m } = route;

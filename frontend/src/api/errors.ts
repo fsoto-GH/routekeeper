@@ -13,6 +13,8 @@ export class ApiError extends Error {
 
 export const UNREACHABLE = "Could not reach routekeeper. Check your connection and try again.";
 export const UNEXPECTED = "Something went wrong. Try again.";
+/** The usual reason is that the page and the server are not the same version. */
+export const UNUSABLE = "The server sent an answer that this page cannot use. Reload the page and try again.";
 
 /** "Try again in 40 seconds." from a Retry-After header, or null when there is none. */
 export function retryText(header: string | null): string | null {

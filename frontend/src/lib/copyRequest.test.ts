@@ -29,5 +29,6 @@ it("sends the chosen differences as they came", () => {
     private: false,
     attempt: "ab",
     changes: [{ from_m: d.from_m, to_m: d.to_m, ride_line: d.ride_line, on_roads: false, names: [] }],
+    crossings: [],
   });
 });

@@ -3,6 +3,7 @@ import { createCopy, getSession } from "../../api/client";
 import { ApiError, isAbort, messageOf } from "../../api/errors";
 import type { Comparison, Copy, Difference, Visibility } from "../../api/types";
 import { copyRequest, defaultCopyName, newAttempt } from "../../lib/copyRequest";
+import { useCopyCrossings } from "./useCopyCrossings";
 
 /** What the dialog shows before a copy is made. */
 export type CopyStep =
@@ -32,7 +33,10 @@ function problemOf(error: unknown): CopyProblem {
 const keyOf = (chosen: Difference[]) => chosen.map((d) => `${d.n}:${d.ride_line.length}:${d.on_roads ?? false}`).join(",");
 
 /** Everything about making the edited copy. Lives with the results, so closing the dialog loses nothing. */
-export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (copy: Copy) => void) {
+export function useCopy(comparison: Comparison, chosen: Difference[], onMade: (copy: Copy) => void) {
+  const { route } = comparison;
+  const key = keyOf(chosen);
+  const crossings = useCopyCrossings(comparison, chosen, key);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<CopyStep>({ at: "checking" });
   const [name, setName] = useState(() => defaultCopyName(route.name));
@@ -104,9 +108,9 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
     setBusy(true);
     setProblem(null);
     try {
-      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt()), visibility));
+      const copy = await createCopy(copyRequest(route.id, route, name, chosen, (attempt.current ??= newAttempt()), visibility, crossings.chosen));
       attempt.current = null;
-      setMade({ copy, key: keyOf(chosen) });
+      setMade({ copy, key });
       setOpen(false);
       onMade(copy);
     } catch (e) {
@@ -125,10 +129,10 @@ export function useCopy({ route }: Comparison, chosen: Difference[], onMade: (co
   };
 
   return {
-    open, step, name, visibility, busy, problem,
+    open, step, name, visibility, busy, problem, crossings,
     copy: made?.copy ?? null,
     /** The copy was made from other decisions than the ones now. */
-    outdated: made !== null && made.key !== keyOf(chosen),
+    outdated: made !== null && made.key !== key,
     canCopy: route.id !== null,
     start,
     submit,

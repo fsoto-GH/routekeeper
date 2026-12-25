@@ -23,8 +23,8 @@ export function CopyAction({ state, ready, status, likeness, onShowCopy }: Props
     wasOpen.current = open;
   }, [open]);
 
-  const create = (text: string) => (
-    <button type="button" className="rk-btn rk-btn--primary" disabled={!ready || !canCopy} aria-describedby="copy-status" onClick={start}>
+  const create = (text: string, main = true) => (
+    <button type="button" className={main ? "rk-btn rk-btn--primary" : "rk-btn rk-btn--tall"} disabled={!ready || !canCopy} aria-describedby="copy-status" onClick={start}>
       {text}
     </button>
   );
@@ -44,7 +44,7 @@ export function CopyAction({ state, ready, status, likeness, onShowCopy }: Props
               {outdated ? "See the last copy" : "See what changed"}
             </button>
           </div>
-          {outdated && create("Create another copy")}
+          {create("Create another copy", outdated)}
         </>
       ) : (
         create("Create an edited copy")
@@ -53,7 +53,7 @@ export function CopyAction({ state, ready, status, likeness, onShowCopy }: Props
         {!canCopy
           ? "This route is not on RideWithGPS, so it cannot be copied."
           : copy && !outdated
-            ? "Your copy is ready. To make another one, change your decisions."
+            ? "Your copy is ready."
             : status}
       </p>
     </div>

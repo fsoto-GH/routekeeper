@@ -78,7 +78,8 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
 .rk-header__name { font-size: 1rem; font-weight: 500; }
 .rk-header__link { color: var(--rk-text-2); }
 .rk-header__link:hover { color: var(--rk-text); }
-.rk-units { margin-left: auto; display: flex; gap: var(--rk-space-1); }
+.rk-header .rk-header__guide { margin-left: auto; padding: 0 12px; }
+.rk-units { display: flex; gap: var(--rk-space-1); }
 .rk-units button { min-width: var(--rk-tap); }
 .rk-units button[aria-pressed='true'] { background: var(--rk-surface-raised); }
 
@@ -166,6 +167,13 @@ a.rk-btn--primary { color: var(--rk-on-accent); }
 }
 .rk-link:hover { text-decoration: underline; }
 
+/* ── A screen that stopped working ── */
+.rk-broken { min-height: 0; width: 100%; max-width: 640px; margin: 0 auto; padding: 56px 24px; display: flex; flex-direction: column; gap: 16px; overflow: auto; }
+.rk-broken h1 { font-size: var(--rk-text-xl); }
+.rk-broken__buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.rk-broken summary { min-height: var(--rk-tap); display: list-item; align-content: center; cursor: pointer; }
+.rk-broken details p { overflow-wrap: anywhere; }
+
 /* ── Text field ── */
 .rk-field { display: flex; flex-direction: column; gap: 6px; color: var(--rk-text-2); font-size: var(--rk-text-sm); }
 .rk-field input,
@@ -195,6 +203,7 @@ a.rk-btn--primary { color: var(--rk-on-accent); }
     min-height: calc(53px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 8px 0 16px;
   }
+  .rk-broken { padding: 24px 16px; }
   .rk-field input, .rk-field select, .rk-field textarea { font-size: 1rem; } /* smaller text makes iOS zoom in */
   .rk-header[data-screen='start'] .rk-units { display: none; }
 }

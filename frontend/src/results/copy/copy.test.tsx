@@ -6,6 +6,8 @@ import { answers, calls, json, session, startMockApi } from "../../test/mockApi"
 import { ResultsScreen } from "../ResultsScreen";
 
 vi.mock("../../map/RouteMap", () => ({ default: () => null }));
+const lookup = vi.hoisted(() => ({ followDifference: vi.fn(() => Promise.resolve(null)), crossingsOn: vi.fn() }));
+vi.mock("../../roads/lookup", () => lookup);
 
 const made: Copy = {
   id: "99", url: "https://ridewithgps.com/routes/99", name: "Lakes Loop (edited)", length_m: 168400,
@@ -80,6 +82,7 @@ describe("creating it", () => {
     const { from_m, to_m, ride_line } = difference(3);
     expect(body).toEqual({
       route: "12345678", length_m: comparison.route.length_m, name: "Lakes Loop 2", private: false, changes: [{ from_m, to_m, ride_line, on_roads: false, names: [] }],
+      crossings: [],
       attempt: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
     });
   });
@@ -123,6 +126,60 @@ describe("creating it", () => {
     fireEvent.click(button("Create the copy"));
     expect(screen.getByText("Give the copy a name.")).toBeTruthy();
     expect(sent()).toHaveLength(0);
+  });
+});
+
+describe("railroad crossings", () => {
+  const { track } = comparison.route;
+  const crossing = (at_m: number, k: number, diagonal = false) => ({ at_m, at: track[k], diagonal });
+  const find = async () => {
+    fireEvent.click(button("Find railroad crossings"));
+    return screen.findAllByRole<HTMLInputElement>("checkbox");
+  };
+
+  it("get a cue and an icon when they are ticked", async () => {
+    lookup.crossingsOn.mockResolvedValue([crossing(12_000, 700), crossing(20_000, 1200, true)]);
+    await openForm();
+    expect(lookup.crossingsOn).not.toHaveBeenCalled();
+    const boxes = await find();
+    expect(boxes.map((b) => [b.parentElement!.textContent, b.checked])).toEqual([
+      ["12.0 kmRailroad tracksAdds a cue and a map icon", false],
+      ["20.0 kmDiagonal railroad tracks!Adds a cue and a map icon", false],
+    ]);
+    fireEvent.click(boxes[1]);
+    fireEvent.click(button("Create the copy"));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    const [lat, lon] = track[1200];
+    expect((JSON.parse(String(sent()[0].init!.body)) as CopyRequest).crossings).toEqual([
+      { at_m: 20_000, lat, lon, text: "Diagonal railroad tracks!", cue: true, icon: true },
+    ]);
+  });
+
+  it("are looked for on the new line, and once more when that changes", async () => {
+    lookup.crossingsOn.mockClear().mockResolvedValue([crossing(12_000, 700)]);
+    await openForm();
+    fireEvent.click((await find())[0]);
+    const [line] = lookup.crossingsOn.mock.calls[0] as [{ length_m: number }];
+    const longer = line.length_m - comparison.route.length_m;
+    expect(longer > 500 && longer < 1000).toBe(true); // the raw GPS line, so a bit more than ride_m
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(button("Create an edited copy"));
+    expect((await screen.findByRole<HTMLInputElement>("checkbox")).checked).toBe(true); // closing loses nothing
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(button("Use my line"));
+    await ready();
+    fireEvent.click(button("Create an edited copy"));
+    await screen.findByLabelText("Name of the copy");
+    expect(button("Find railroad crossings")).toBeTruthy();
+  });
+
+  it("can fail and be tried again", async () => {
+    lookup.crossingsOn.mockRejectedValueOnce(new Error("tiles")).mockResolvedValueOnce([]);
+    await openForm();
+    fireEvent.click(button("Find railroad crossings"));
+    await screen.findByText("The map could not be read.");
+    fireEvent.click(button("Try again"));
+    await screen.findByText(/no tracks that the route crosses/);
   });
 });
 
@@ -203,15 +260,16 @@ describe("signing in", () => {
   });
 });
 
-it("keeps the finished copy at hand, and makes another once decisions change", async () => {
+it("keeps the finished copy at hand, and can make another", async () => {
   await openForm();
   fireEvent.click(button("Create the copy"));
   fireEvent.click(await screen.findByRole("button", { name: "See what changed" }));
   expect(onShowCopy).toHaveBeenCalledTimes(2);
-  expect(screen.queryByRole("button", { name: /another copy/ })).toBeNull();
+  expect(button("Create another copy").className).not.toContain("primary"); // only once decisions change
   fireEvent.click(button("Use my line"));
   fireEvent.click(button("See the last copy"));
   expect(onShowCopy).toHaveBeenLastCalledWith(made);
+  expect(button("Create another copy").className).toContain("primary");
   fireEvent.click(button("Create another copy"));
   fireEvent.click(await screen.findByRole("button", { name: "Create the copy" }));
   await waitFor(() => expect(sent()).toHaveLength(2));

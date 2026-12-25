@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { Visibility } from "../../api/types";
 import { MAX_NAME } from "../../lib/copyRequest";
+import type { Units } from "../../lib/units";
+import { CrossingsField } from "./CrossingsField";
 import type { CopyState } from "./useCopy";
 
 const SEE: [value: Visibility, label: string, hint: string][] = [
@@ -12,11 +14,12 @@ interface Props {
   state: CopyState;
   account: string | null;
   facts: string;
+  units: Units;
   onCancel: () => void;
   onRestart: () => void;
 }
 
-export function CopyForm({ state, account, facts, onCancel, onRestart }: Props) {
+export function CopyForm({ state, account, facts, units, onCancel, onRestart }: Props) {
   const { name, setName, visibility, setVisibility, busy, problem, submit } = state;
   const input = useRef<HTMLInputElement>(null);
   const [nameless, setNameless] = useState(false);
@@ -65,6 +68,7 @@ export function CopyForm({ state, account, facts, onCancel, onRestart }: Props) 
           </label>
         ))}
       </fieldset>
+      <CrossingsField crossings={state.crossings} units={units} disabled={busy} />
       <p>{facts}</p>
       <p className="rk-dim">
         It will be a new route on your RideWithGPS account{account && ` (${account})`}. The original stays as it is.

@@ -7,12 +7,17 @@ export type RailCue = Omit<AddedCue, "do"> & { id: string };
 
 // "Turn right onto Railroad Ave" says nothing about tracks.
 const ABOUT_RAILS = /\b(rails?|railroad|railway|trains?|trams?|streetcar|tracks|rr|rxr)\b(?!\s+(st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|way|pl|place|ct|court|ter|terrace|trail|path|bed)\b)/i;
-const SAME_CROSSING_M = 250; // people warn early
-const ANY_WARNING_M = 60;
+export const SAME_CROSSING_M = 250; // people warn early
+export const ANY_WARNING_M = 60;
+export const TRACKS = "Railroad tracks";
+export const TRACKS_DIAGONAL = "Diagonal railroad tracks!";
 
-const covers = (cue: { text: string; type: string; at_m: number }, at_m: number) => {
+export const aboutRails = (text: string) => ABOUT_RAILS.test(text);
+
+/** Whether a cue warns about the crossing at a distance. */
+export const covers = (cue: { text: string; type: string; at_m: number }, at_m: number) => {
   const away = Math.abs(cue.at_m - at_m);
-  return (away <= SAME_CROSSING_M && ABOUT_RAILS.test(cue.text)) || (away <= ANY_WARNING_M && cue.type === "Danger");
+  return (away <= SAME_CROSSING_M && aboutRails(cue.text)) || (away <= ANY_WARNING_M && cue.type === "Danger");
 };
 
 const idAt = (at_m: number) => `rail-${Math.round(at_m)}`;
@@ -26,7 +31,18 @@ export function missingCrossings(crossings: Crossing[], cues: CueNote[], drafts:
     .map(({ at_m, at: [lat, lon], diagonal }) => ({
       id: idAt(at_m),
       at_m, lat, lon,
-      text: diagonal ? "Diagonal railroad tracks!" : "Railroad tracks",
+      text: diagonal ? TRACKS_DIAGONAL : TRACKS,
       type: "Danger",
     }));
+}
+
+const MB_PER_M = 9 / 400_000; // measured on a 400 km route
+
+export const findText = (length_m: number) =>
+  `Finds where the map has tracks across the route, and lists the places without a warning. This loads about ${Math.ceil(length_m * MB_PER_M)} MB.`;
+
+/** When there is nothing left to add. */
+export function nothingText(all: number, have: string): string {
+  if (!all) return "The map has no tracks that the route crosses at road level.";
+  return all === 1 ? `The one crossing on the map has ${have}.` : `All ${all} crossings on the map have ${have}.`;
 }

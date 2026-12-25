@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HelpLink } from "../guide/HelpLink";
 import { recentRoutes } from "../lib/recentRoutes";
 import { readRouteInput } from "../lib/routeLink";
 import { lengthText, type Units } from "../lib/units";
@@ -16,7 +17,7 @@ export function CopyLookup({ units, onOpen }: { units: Units; onOpen: (copyId: s
 
   return (
     <section className="rk-panel rk-lookup" aria-labelledby="lookup-title">
-      <h2 id="lookup-title">Already made a copy?</h2>
+      <div className="rk-titled"><h2 id="lookup-title">Already made a copy?</h2><HelpLink to="coming-back" /></div>
       <p className="rk-note">See what changed in it, and what is left to check.</p>
       <div className="rk-lookup__row">
         <label className="rk-field">

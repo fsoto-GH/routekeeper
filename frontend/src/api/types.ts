@@ -85,6 +85,10 @@ export interface RoadStretch {
 
 export interface Comparison {
   route: RouteSummary;
+  /** The cue sheet of the route. */
+  cues: { text: string; type: string; at_m: number }[];
+  /** Its points of interest, which RideWithGPS shows as icons on its map. */
+  icons: { text: string; type: string; lat: number; lon: number }[];
   ride: { name: string | null; date: string | null; length_m: number; lines: LatLon[][] };
   direction: "forward" | "reverse";
   start_m: number | null;
@@ -101,6 +105,8 @@ export interface CopyRequest {
   /** Otherwise it is public. */
   private: boolean;
   changes: (Pick<Difference, "from_m" | "to_m" | "ride_line"> & { on_roads: boolean; names: RoadStretch[] })[];
+  /** Railroad crossings to warn about. `at_m` is along the new line. */
+  crossings: { at_m: number; lat: number; lon: number; text: string; cue: boolean; icon: boolean }[];
 }
 
 export interface CueNote {
