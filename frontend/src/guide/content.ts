@@ -4,11 +4,13 @@
  * Bodies use a little Markdown (see markdown.ts): paragraphs, "#### " headings, "- " and "1. " lists,
  * **bold** and [links](#guide/section). Bold is only for words that are on the screen: a test looks them up.
  */
+import { HANDBOOK_LEAVING, PERMANENT_CONTROLS } from "../lib/rusa";
+
 export type SectionId =
   | "how-it-works" | "route-and-ride" | "connecting"
   | "differences" | "deciding" | "the-map"
   | "creating" | "railroad-crossings"
-  | "checking" | "cues" | "adding-cues" | "coming-back"
+  | "checking" | "cues" | "controls" | "adding-cues" | "coming-back"
   | "accuracy" | "limits" | "problems";
 
 export interface Section {
@@ -212,7 +214,7 @@ If you edit the copy on RideWithGPS, press **Edited it there? Read it again** to
         summary: "What the lists mean, and how to edit, remove and save.",
         keywords: "tick checkbox checked new cues wrong reworded removed keep edit undo save missing controls",
         body: `
-- **Missing controls** are no longer on the cue sheet. Add them on RideWithGPS if riders need them.
+- **Missing controls** are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. Their map icon can only be added on RideWithGPS.
 - **New cues** are not on the original. Tick one once you have checked it. Pick it to edit or remove it.
 - **New map icons** are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
 - **May be wrong now** are old cues right where the route changes. **Keep**, **Edit** or **Remove** each.
@@ -228,10 +230,30 @@ Cues can only be changed here on a copy that routekeeper made.
 `,
       },
       {
+        id: "controls",
+        title: "Controls on the cue sheet",
+        summary: "What each control needs, and how to add it.",
+        keywords: "control controle checkpoint rusa leave depart photo type symbol permanent brevet",
+        body: `
+- [RUSA's rules for permanents](${PERMANENT_CONTROLS}) ask for a cue of the type Control at each control, and a cue for how to leave it.
+- For brevets, [RUSA's handbook for organizers](${HANDBOOK_LEAVING}) asks for clear instructions for leaving. Where the rider just goes on along the same road, it does not require one.
+
+**Controls** lists the ones that miss something:
+
+- **Make it a Control cue** changes only the type of a cue that is there already.
+- **Add a Control cue** is for a control that is only an icon on the map. The text comes from the icon.
+- **Add how to leave** puts your own words right after the control, such as "Left from store".
+
+A turn or an instruction within 160 m after the control counts as how to leave. The finish does not need one. New cues go to **Your own cues**, and nothing is saved until you save the copy.
+
+This only looks at whether the cues are there. Check yourself that the text is right, such as the address, what to photograph, and the time limits.
+`,
+      },
+      {
         id: "adding-cues",
         title: "Adding a cue",
         summary: "Put a cue anywhere on the copy.",
-        keywords: "new cue hazard gravel store food warning click map distance symbol",
+        keywords: "new cue hazard gravel store food control warning click map distance symbol",
         body: `
 1. Press **Add a cue**.
 2. Click the route on the map, or type the distance.

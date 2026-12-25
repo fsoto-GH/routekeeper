@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CueNote, LatLon, RouteSummary } from "../api/types";
 import { isAdded, type AddedCue, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
 import { placeAt } from "../lib/onRoute";
 import { distance, PER_UNIT, type Units } from "../lib/units";
+import { controlChecks, type ControlCheck, leaveId } from "../lib/controlCues";
+import { PERMANENT_CONTROLS } from "../lib/rusa";
 import { findText, missingCrossings, nothingText, type RailCue } from "../lib/railCues";
 import { HelpLink } from "../guide/HelpLink";
 import { useCrossings } from "../roads/useCrossings";
@@ -32,13 +34,20 @@ interface Props {
   onPlacing: (placing: Placing | null, look?: boolean) => void;
 }
 
-/** New cues: at railroad crossings that have none, or anywhere on the route. */
+/** New cues: what the controls miss, at railroad crossings that have none, or anywhere on the route. */
 export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDrafts, placing, onPlacing }: Props) {
   const { search, find } = useCrossings(copy);
   const added = Object.entries(drafts).filter((e): e is [string, AddedCue] => isAdded(e[1])).sort((a, b) => a[1].at_m - b[1].at_m);
   const all = Array.isArray(search) ? search : [];
   const missing = missingCrossings(all, cues, drafts);
   const where = (m: number) => `${distance(m, units)} ${units}`;
+  const controls = useMemo(() => controlChecks(copy, cues, drafts), [copy, cues, drafts]);
+  const controlTitle = useRef<HTMLHeadingElement>(null);
+  const fixControl = (id: string, draft: CueDraft | null) => {
+    onDrafts([[id, draft]]);
+    controlTitle.current?.focus({ preventScroll: true });
+  };
+  const toDo = controls.open.filter((c) => c.retype || c.missing !== undefined || c.leave).length;
   const railTitle = useRef<HTMLHeadingElement>(null);
   const ownTitle = useRef<HTMLHeadingElement>(null);
   // The row or the form that had the focus goes away.
@@ -50,6 +59,21 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
 
   return (
     <>
+      <div className="rk-checklist">
+        <div className="rk-checklist__title">
+          <h3 ref={controlTitle} tabIndex={-1}>Controls</h3>
+          {toDo > 0 && <span className="rk-checklist__count">{toDo}</span>}
+          <HelpLink to="controls" />
+        </div>
+        <p className="rk-dim" role="status">{controlText(controls.all, toDo, toDo === 0 && controlChecks(copy, cues, {}).open.length > 0)}</p>
+        {controls.open.length > 0 && (
+          <ul>
+            {controls.open.map((c) => (
+              <ControlRow key={c.id} check={c} place={where(c.at_m)} shown={shown === c.id} locked={locked} onShow={() => onShow(c.id, c.at)} onDraft={fixControl} />
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="rk-checklist">
         <div className="rk-checklist__title">
           <h3 ref={railTitle} tabIndex={-1}>Railroad crossings</h3>
@@ -118,6 +142,67 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
       </div>
     </>
   );
+}
+
+function controlText(all: number, toDo: number, unsaved: boolean): ReactNode {
+  if (!all) return "This copy has no controls that routekeeper can find. To add one, use Add a cue with the symbol Control.";
+  if (toDo) {
+    return (
+      <>
+        <a href={PERMANENT_CONTROLS} target="_blank" rel="noopener">RUSA's rules for permanents</a> ask for a Control cue at each control, and a cue for how to leave it. For brevets, its handbook asks for clear instructions for leaving.
+      </>
+    );
+  }
+  if (unsaved) return "Nothing is missing any more once you save the copy.";
+  return `${all === 1 ? "The control has" : `All ${all} controls have`} a Control cue, and a cue for how to leave where one is needed.`;
+}
+
+interface ControlRowProps {
+  check: ControlCheck;
+  place: string;
+  shown: boolean;
+  locked: boolean;
+  onShow: () => void;
+  onDraft: (id: string, draft: CueDraft | null) => void;
+}
+
+function ControlRow({ check, place, shown, locked, onShow, onDraft }: ControlRowProps) {
+  const [writing, setWriting] = useState(false);
+  const { name, retype, retyped, missing, leave } = check;
+  const button = (label: string, act: () => void) => (
+    <button type="button" className="rk-btn" aria-label={`${label}: ${place} ${name}`} disabled={locked} onClick={act}>{label}</button>
+  );
+  return (
+    <Row cue={{ text: name, type: "Control" }} place={place} shown={shown} note={retyped && "Will be a Control cue, not saved yet"} onShow={onShow}>
+      <div className="rk-cue__body rk-control">
+        {retype && <p>It is on the cue sheet, but not as a Control cue.</p>}
+        {retype && button("Make it a Control cue", () => onDraft(retype.cue.id, retype.draft))}
+        {retyped && button("Undo", () => onDraft(retyped.cue.id, retyped.undo))}
+        {missing && <p>It has no Control cue.</p>}
+        {missing && button("Add a Control cue", () => onDraft(`control-${Math.round(missing.at_m)}`, missing))}
+        {missing === null && <p>It has no Control cue. The route comes by here more than once, so use Add a cue below to pick which time.</p>}
+        {leave && !writing && <p>No cue says how to leave it.</p>}
+        {leave && !writing && button("Add how to leave", () => {
+          if (!shown) onShow();
+          setWriting(true);
+        })}
+      </div>
+      {leave && writing && (
+        <CueForm text="" type="Generic" label={`How to leave ${name}`} done="Add" blocked={locked} onCancel={() => setWriting(false)} onDone={(text, type) => {
+          setWriting(false);
+          onDraft(leaveId(leave.at_m), { do: "add", ...leave, text, type });
+        }}>
+          <LeaveIntro />
+        </CueForm>
+      )}
+    </Row>
+  );
+}
+
+function LeaveIntro() {
+  const intro = useRef<HTMLParagraphElement>(null);
+  useEffect(() => intro.current?.focus(), []);
+  return <p ref={intro} tabIndex={-1}>For example "Left from store" or "Continue on Main St".</p>;
 }
 
 function newId(drafts: CueDrafts): string {

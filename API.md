@@ -121,7 +121,7 @@ interface CuesRequest {
     | { action: 'remove'; id: string }
     | { action: 'add'; at_m: number; lat: number; lon: number; text: string; type: string }  // 409 when that place is not on the line any more
   )[];
-  // type: the seven turns, Generic, Danger, Food, or the type the cue already has
+  // type: the seven turns, Generic, Danger, Food, Control, or the type the cue already has
 }
 ```
 

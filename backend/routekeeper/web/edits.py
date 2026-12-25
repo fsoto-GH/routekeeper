@@ -19,7 +19,7 @@ from .changes import cue_ids, original_of
 from .copy import RouteChanged
 from .work import checked_route
 
-TYPES = {"Straight", "Generic", "Danger", "Food", *TURN_TYPES.values()}
+TYPES = {"Straight", "Generic", "Danger", "Food", "Control", *TURN_TYPES.values()}
 SAME_PLACE_M = 60.0   # a new cue has to be on the line where the visitor saw it
 
 

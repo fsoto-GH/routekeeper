@@ -4,6 +4,7 @@ import { ApiError, messageOf } from "../api/errors";
 import type { Changes, CueNote } from "../api/types";
 import { newAttempt } from "../lib/copyRequest";
 import { draftsOf, editsOf, isAdded, keepDrafts, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
+import { CONTROL } from "../lib/controlCues";
 import type { CopyRef } from "../lib/copyAddress";
 
 interface Problem {
@@ -61,7 +62,9 @@ export function useCueEdits(copyRef: CopyRef, changes: Changes, onChanges: (c: C
     const now = new Set([...changes.new_cues, ...changes.edited_cues, ...changes.check_cues].map((c) => c.id));
     const saved = unsure.current && unsure.current !== changes ? arrived(drafts, unsure.current, changes) : null;
     if (saved) unsure.current = null;
-    const stays = ([id, d]: [string, CueDraft]) => (isAdded(d) ? !saved?.has(id) : now.has(id));
+    // Any cue can be made a Control cue, also one that is in none of the lists.
+    const every = new Set(changes.cues.map((c) => c.id));
+    const stays = ([id, d]: [string, CueDraft]) => (isAdded(d) ? !saved?.has(id) : now.has(id) || (d.do === "edit" && d.type === CONTROL && every.has(id)));
     const gone = Object.entries(drafts).filter((e) => !stays(e));
     if (!gone.length) return;
     const lost = gone.filter(([, d]) => d.do === "edit" || d.do === "remove").length;

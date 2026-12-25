@@ -42,10 +42,10 @@ const PHRASES: Record<string, string> = {
   "Slight Left": "Slight left", Left: "Turn left", "Sharp Left": "Turn sharp left",
 };
 
-/** The symbols to choose from. A cue with another kind, such as Control, can keep it. */
+/** The symbols to choose from. A cue with another kind can keep it. */
 export function symbolsFor(type: string): [value: string, label: string][] {
   const arrows = Object.keys(TURNS).map((t): [string, string] => [t, t[0] + t.slice(1).toLowerCase()]);
-  const all: [string, string][] = [...arrows, ["Danger", "Warning"], ["Food", "Food"], ["Generic", "Note"]];
+  const all: [string, string][] = [...arrows, ["Danger", "Warning"], ["Control", "Control"], ["Food", "Food"], ["Generic", "Note"]];
   return all.some(([t]) => t === type) ? all : [[type, type], ...all];
 }
 
@@ -64,7 +64,7 @@ function notes(list: string, cues: (CueNote & { was?: string })[], units: Units,
   return cues.map((c) => ({
     key: keyOf(c),
     text: c.text.replace(NO_NAME, ""),
-    was: c.was,
+    was: c.was === c.text ? undefined : c.was, // only its symbol is another one
     place: `${distance(c.at_m, units)} ${units}`,
     type: c.type,
     hint: needsName(c) ? hints[c.at_m] : undefined,
@@ -88,7 +88,7 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
   const lists: CheckList[] = [
     {
       title: "Missing controls",
-      hint: "They are no longer on the cue sheet. If riders need them, add them on RideWithGPS.",
+      hint: `They are no longer on the cue sheet. If riders need them, ${c.editable ? "use Add a cue, with the symbol Control. Their map icon can only be added" : "add them"} on RideWithGPS.`,
       open: true,
       todo: null,
       items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),

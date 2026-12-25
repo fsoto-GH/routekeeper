@@ -9,7 +9,7 @@ const TILES = "https://tiles.openfreemap.org/planet";
 const ZOOM = 14;
 const ACROSS = 2 ** ZOOM;
 const MOST_TILES = 200;
-const AT_ONCE = 6;
+const AT_ONCE = 4; // the most that OpenFreeMap's terms allow, for the whole page together: https://openfreemap.org/tos/
 
 const column = (lon: number) => ((lon + 180) / 360) * ACROSS;
 const row = (lat: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * ACROSS;
@@ -96,6 +96,22 @@ function remember<T>(store: Map<string, Promise<T>>, key: string, load: () => Pr
   return value;
 }
 
+let busy = 0;
+const waiting: (() => void)[] = [];
+
+/** Every lookup takes its turn here, however many there are. */
+export async function inTurn<T>(load: () => Promise<T>): Promise<T> {
+  if (busy < AT_ONCE) busy++;
+  else await new Promise<void>((go) => waiting.push(go));
+  try {
+    return await load();
+  } finally {
+    const next = waiting.shift();
+    if (next) next(); // it takes over this place
+    else busy--;
+  }
+}
+
 const address = new Map<string, Promise<string>>();
 const tiles = new Map<string, Promise<TileMap>>();
 
@@ -115,7 +131,7 @@ export async function roadsNear(line: LatLon[], most = MOST_TILES): Promise<Tile
   const work = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
       const k = key;
-      found.push(await remember(tiles, k, () => loadTile(k)));
+      found.push(await remember(tiles, k, () => inTurn(() => loadTile(k))));
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));

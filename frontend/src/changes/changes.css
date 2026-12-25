@@ -90,6 +90,10 @@
 .rk-cue__form p { font-size: var(--rk-text-sm); }
 .rk-cue__form p:focus { outline: none; }
 .rk-cue__form .rk-problem:empty { display: none; }
+.rk-control { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.rk-control:empty { display: none; }
+.rk-control p { font-size: var(--rk-text-sm); }
+.rk-control .rk-btn { padding: 0 14px; font-size: var(--rk-text-sm); }
 .rk-passes { margin: 0; padding: 0; border: 0; font-size: var(--rk-text-sm); }
 .rk-passes legend { padding: 0 0 6px; }
 .rk-turn { width: 20px; height: 20px; align-self: start; margin-top: 3px; fill: none; stroke: var(--rk-link); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

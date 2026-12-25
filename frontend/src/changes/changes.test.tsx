@@ -425,6 +425,45 @@ describe("adding cues", () => {
   });
 });
 
+describe("the controls on the cue sheet", () => {
+  const block = () => screen.getByRole("heading", { name: "Controls" }).closest<HTMLElement>(".rk-checklist")!;
+  const posts = () => calls.filter((c) => c.path === "/api/cues").map((c) => JSON.parse(String(c.init!.body)) as CuesRequest);
+  const spot = (m: number) => ({ at_m: m, lat: 42.5, lon: -88.5 });
+  const note: CueNote = { id: "c3", text: "Control 3: photo of the bridge", type: "Generic", ...spot(106_000) };
+  const sheet = [note, { id: "go", text: "Continue NW on Smith Rd", type: "Generic", ...spot(106_010) }];
+  const only = (cues: CueNote[]) => () => json({ ...changes, copy: { ...changes.copy, controls: [] }, cues });
+
+  it("makes a note a Control cue, which can be undone, and saves it", async () => {
+    answers["/api/changes/777"] = only(sheet);
+    await open();
+    expect(within(block()).getByRole("link", { name: "RUSA's rules for permanents" }).getAttribute("href")).toContain("rusa.org/node/549");
+    fireEvent.click(within(block()).getByRole("button", { name: "Make it a Control cue: 106.0 km Control 3" }));
+    expect(within(block()).getByText(/Will be a Control cue, not saved yet/)).toBeTruthy();
+    fireEvent.click(within(block()).getByRole("button", { name: "Undo: 106.0 km Control 3" }));
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+    fireEvent.click(within(block()).getByRole("button", { name: /^Make it a Control cue/ }));
+    answers["/api/cues"] = () => json({ changes: { ...changes, copy: { ...changes.copy, controls: [] }, cues: [{ ...note, id: "c3b", type: "Control" }, sheet[1]] } });
+    fireEvent.click(button("Save 1 cue change to the copy"));
+    await screen.findByText("1 change saved to the copy.");
+    expect(posts()[0].cues).toEqual([{ id: "c3", action: "edit", text: note.text, type: "Control" }]);
+    expect(within(block()).getByText("The control has a Control cue, and a cue for how to leave where one is needed.")).toBeTruthy();
+  });
+
+  it("adds how to leave, right after the control", async () => {
+    answers["/api/changes/777"] = only([{ ...note, type: "Control" }]);
+    await open();
+    fireEvent.click(within(block()).getByRole("button", { name: "Add how to leave: 106.0 km Control 3" }));
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Left from store" } });
+    fireEvent.click(button("Add"));
+    expect(within(block()).queryAllByRole("listitem")).toEqual([]);
+    expect(within(block()).getByText("Nothing is missing any more once you save the copy.")).toBeTruthy();
+    const own = screen.getByRole("heading", { name: "Your own cues" }).closest<HTMLElement>(".rk-checklist")!;
+    expect(within(own).getByText("Left from store")).toBeTruthy();
+    fireEvent.click(within(own).getByRole("button", { name: /^Remove: / }));
+    expect(within(block()).getByText("No cue says how to leave it.")).toBeTruthy();
+  });
+});
+
 describe("when they cannot be shown", () => {
   it("asks for the original if the copy does not name it", async () => {
     answers["/api/changes/777"] = () => json({ detail: "Add the link of the original." }, 422);

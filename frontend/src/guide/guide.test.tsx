@@ -17,10 +17,10 @@ describe("what the guide says", () => {
     expect(new Set(SECTIONS.map((s) => s.id)).size).toBe(SECTIONS.length);
   });
 
-  it("only links to its own sections", () => {
+  it("only links to its own sections and to RUSA", () => {
     const links = inlines.flatMap((i) => (i.kind === "link" ? [i.href] : []));
     expect(links.length).toBeGreaterThan(5);
-    expect(links.filter((href) => !guideIn(href).section)).toEqual([]);
+    expect(links.filter((href) => !guideIn(href).section && !href.startsWith("https://rusa.org/"))).toEqual([]);
   });
 
   it("names buttons and lists the way the page does", () => {
@@ -70,6 +70,9 @@ describe("the guide", () => {
     expect(title()).toBe("Checking the copy");
     fireEvent.click(within(guide()!).getByRole("link", { name: "Checking cues" }));
     expect([title(), window.location.hash]).toEqual(["Checking cues", "#guide/cues"]);
+    fireEvent.click(within(guide()!.querySelector("nav")!).getByRole("button", { name: "Controls on the cue sheet" }));
+    const rusa = within(guide()!).getByRole("link", { name: "RUSA's rules for permanents" });
+    expect([rusa.getAttribute("href"), rusa.getAttribute("target")]).toEqual([expect.stringMatching(/^https:\/\/rusa\.org\/node\/549#/), "_blank"]);
     expect(guideIn("#guide/nope")).toEqual({ open: true, section: null });
     expect(guideIn("#other").open).toBe(false);
   });

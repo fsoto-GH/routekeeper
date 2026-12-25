@@ -219,3 +219,14 @@ def test_a_mistake_while_reading_again_does_not_hide_that_it_was_saved(copied, m
     monkeypatch.setattr("routekeeper.web.app.changes", broken)
     r = save(c, [remove(found["new_cues"][0])])
     assert r.status_code == 200 and r.json() == {"changes": None}
+
+
+def test_a_cue_can_become_a_control_cue_and_one_can_be_added(copied):
+    c, account = copied
+    found = look(c)
+    first = found["new_cues"][0]
+    lat, lon = found["copy"]["track"][0]
+    r = save(c, [edit(first, "Control 9: store", "Control"),
+                 {"action": "add", "at_m": 0, "lat": lat, "lon": lon, "text": "Control 1: park", "type": "Control"}])
+    assert r.status_code == 200, r.text
+    assert {"Control 9: store", "Control 1: park"} <= {x["n"] for x in account.new["course_points"] if x["t"] == "Control"}

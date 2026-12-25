@@ -6,7 +6,7 @@ import { followRoads, nameAfter, type Followed } from "./follow";
 import { roadsNear } from "./tiles";
 
 const AROUND_M = 150;
-const WHOLE_ROUTE_TILES = 1500; // about 2500 km
+const WHOLE_ROUTE_TILES = 1200; // about 1900 km and 45 MB; OpenFreeMap allows 50 MB at a time
 
 type OnRoute = Pick<RouteSummary, "track" | "length_m">;
 

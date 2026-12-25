@@ -138,5 +138,7 @@ function Body({ source }: { source: string }) {
 const Text = ({ source }: { source: string }) =>
   parseInline(source).map((t, i) => {
     if (t.kind === "bold") return <strong key={i}>{t.text}</strong>;
-    return t.kind === "link" ? <a key={i} href={guideAddress(guideIn(t.href).section)}>{t.text}</a> : t.text;
+    if (t.kind !== "link") return t.text;
+    if (t.href.startsWith("https://")) return <a key={i} href={t.href} target="_blank" rel="noopener">{t.text}</a>;
+    return <a key={i} href={guideAddress(guideIn(t.href).section)}>{t.text}</a>;
   });
