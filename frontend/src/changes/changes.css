@@ -70,9 +70,6 @@
   overflow-wrap: anywhere;
 }
 .rk-cue__head:focus-visible { outline-offset: -2px; }
-.rk-cue__tick { width: var(--rk-tap); height: var(--rk-tap); display: grid; place-items: center; cursor: pointer; }
-.rk-cue__tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--rk-accent); }
-.rk-checklist li[data-ticked] .rk-cue__text { color: var(--rk-text-2); }
 .rk-checklist button[data-place] { display: grid; grid-template-columns: 58px 20px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .rk-checklist .rk-figure { font-size: 1.0625rem; color: var(--rk-text-2); text-align: right; }
 .rk-checklist small { display: block; color: var(--rk-text-2); font-size: var(--rk-text-sm); }

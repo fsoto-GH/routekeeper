@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { symbolsFor, turnOf } from "../lib/checks";
 
 interface Props {
@@ -10,14 +10,13 @@ interface Props {
   done?: string;
   /** Something else is still missing. */
   blocked?: boolean;
-  form?: RefObject<HTMLFormElement>;
   /** Fields that come first. The text only takes the focus when there are none. */
   children?: ReactNode;
   onCancel: () => void;
   onDone: (text: string, type: string) => void;
 }
 
-export function CueForm({ text: startText, type: startType, label, done = "Done", blocked = false, form, children, onCancel, onDone }: Props) {
+export function CueForm({ text: startText, type: startType, label, done = "Done", blocked = false, children, onCancel, onDone }: Props) {
   const [text, setText] = useState(startText);
   const [type, setType] = useState(startType);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -41,7 +40,7 @@ export function CueForm({ text: startText, type: startType, label, done = "Done"
     finish();
   };
   return (
-    <form ref={form} className="rk-cue__body rk-cue__form" aria-label={label} noValidate onSubmit={send} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
+    <form className="rk-cue__body rk-cue__form" aria-label={label} noValidate onSubmit={send} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
       {children}
       <label className="rk-field">
         Text

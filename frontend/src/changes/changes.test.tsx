@@ -193,64 +193,25 @@ describe("changing cues", () => {
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/changes/777")).toHaveLength(2));
   });
 
-  it("ticks off new turns, also through an edit and its save", async () => {
-    const box = (name: string) => screen.queryByRole<HTMLInputElement>("checkbox", { name: `Checked: ${name}` });
+  it("edits and removes new cues, which have no checkbox", async () => {
+    localStorage.setItem("routekeeper.cues", JSON.stringify([["777", { "Right-12000": { do: "keep" } }]])); // a tick of before
     const count = () => card("New cues").querySelector(".rk-checklist__count")!.textContent;
     await open();
-    expect(within(card("May be wrong now")).queryByRole("checkbox")).toBeNull();
-    fireEvent.click(box("12.0 km Right onto Oak St")!);
-    expect([count(), box("12.0 km Right onto Oak St")!.checked]).toEqual(["1 of 3 checked", true]);
-    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // only a note
-
+    expect(within(card("New cues")).queryByRole("checkbox")).toBeNull();
+    expect(count()).toBe("3");
     fireEvent.click(button(/^11.0 km/));
     fireEvent.click(button("Edit: 11.0 km Left"));
     change("Text", "Left onto Elm St");
     fireEvent.keyDown(screen.getByLabelText("Text"), { key: "Enter" });
-    expect([count(), box("11.0 km Left")!.checked]).toEqual(["2 of 3 checked", true]);
-    fireEvent.click(box("11.0 km Left")!);
-    expect([count(), box("11.0 km Left")!.checked]).toEqual(["1 of 3 checked", false]);
-    expect(button("Save 1 cue change to the copy")).toBeTruthy(); // the edit is still there
-    fireEvent.click(box("11.0 km Left")!);
-
-    const after = { ...cue("Left onto Elm St", "Left", 11_000), id: "new" };
-    answers["/api/cues"] = () => json({ changes: { ...checked, new_cues: [changes.new_cues[0], after, changes.new_cues[2]] } });
-    fireEvent.click(button("Save 1 cue change to the copy"));
-    await screen.findByText("1 change saved to the copy.");
-    expect([count(), box("11.0 km Left onto Elm St")!.checked]).toEqual(["2 of 3 checked", true]);
-
+    expect([count(), rows("New cues")[1]]).toEqual(["3", "11.0 kmLeft onto Elm St was: Left Edited, not saved yet"]);
     fireEvent.click(button(/^3.1 km/));
     fireEvent.click(button(/^Remove: 3.1 km/));
-    expect(box("3.1 km 4 turns close together")).toBeNull();
-  });
-
-  it("is not ticked while it is edited, until Done or Cancel", async () => {
-    const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Checked: 12.0 km Right onto Oak St" });
-    const state = () => [card("New cues").querySelector(".rk-checklist__count")!.textContent, box().checked];
-    const edit = () => fireEvent.click(button("Edit: 12.0 km Right onto Oak St"));
-    await open();
-    fireEvent.click(box());
+    expect(button("Save 2 cue changes to the copy")).toBeTruthy();
     fireEvent.click(button(/^12.0 km/));
-    edit();
-    expect(state()).toEqual(["3", false]);
+    fireEvent.click(button("Edit: 12.0 km Right onto Oak St"));
     change("Text", "Something else");
     fireEvent.click(button("Cancel"));
-    expect(state()).toEqual(["1 of 3 checked", true]);
     expect(rows("New cues")[2]).toBe("12.0 kmRight onto Oak St");
-
-    fireEvent.click(box());
-    edit();
-    fireEvent.click(button("Cancel"));
-    expect(state()).toEqual(["3", false]); // it was not checked before either
-    edit();
-    fireEvent.click(button("Done"));
-    expect(state()).toEqual(["1 of 3 checked", true]);
-    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
-
-    edit();
-    change("Text", "Right onto Oak Street");
-    fireEvent.click(box()); // the same as Done
-    expect(state()).toEqual(["1 of 3 checked", true]);
-    expect(button("Save 1 cue change to the copy")).toBeTruthy();
   });
 
   it("starts with the name from the map", async () => {
@@ -310,7 +271,6 @@ describe("adding cues", () => {
     await screen.findByText("1 change saved to the copy.");
     expect(posts()[0].cues).toEqual([{ action: "add", at_m: 20_000, lat: 42.1, lon: -88.1, text: "Rough railroad tracks", type: "Danger" }]);
     expect(rows("New cues")).toEqual(["20.0 kmRough railroad tracks"]);
-    expect(within(card("New cues")).getByText("1 of 1 checked")).toBeTruthy(); // whoever wrote it has checked it
     expect(within(own()).queryAllByRole("listitem")).toEqual([]);
   });
 

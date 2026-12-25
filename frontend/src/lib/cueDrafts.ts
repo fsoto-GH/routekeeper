@@ -5,9 +5,9 @@ export type AddedCue = { do: "add" } & Omit<CueNote, "id">;
 
 /**
  * What the visitor decided about a cue. All but "keep" are saved to the copy.
- * "keep" is a note to themselves: it stays as it is, and a new cue is ticked off.
+ * "keep" is a note to themselves: it stays as it is.
  */
-export type CueDraft = { do: "keep" } | { do: "remove" } | { do: "edit"; text: string; type: string; ticked?: boolean } | AddedCue;
+export type CueDraft = { do: "keep" } | { do: "remove" } | { do: "edit"; text: string; type: string } | AddedCue;
 /** By cue id. A cue that is changed on RideWithGPS gets another id. An added cue has one of our own. */
 export type CueDrafts = Readonly<Record<string, CueDraft>>;
 

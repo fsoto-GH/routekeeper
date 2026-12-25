@@ -25,8 +25,8 @@ export interface CheckList {
   hint: string;
   /** Something to look at, so it starts open. */
   open: boolean;
-  /** "decide": keep, edit or remove each cue. "tick": tick them off once checked. */
-  todo: "decide" | "tick" | null;
+  /** Each cue has to be kept, edited or removed. */
+  decide: boolean;
   items: CheckItem[];
 }
 
@@ -90,15 +90,15 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       title: "Missing controls",
       hint: `They are no longer on the cue sheet. If riders need them, ${c.editable ? "use Add a cue, with the symbol Control. Their map icon can only be added" : "add them"} on RideWithGPS.`,
       open: true,
-      todo: null,
+      decide: false,
       items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),
     },
-    { title: "New cues", hint: `${namesHint(c.new_cues)}${c.editable ? " Tick a cue once you have checked it, or pick it to edit or remove it." : ""}`.trim(), open: true, todo: c.editable ? "tick" : null, items: notes("new", c.new_cues, units, c.editable, hints) },
+    { title: "New cues", hint: `${namesHint(c.new_cues)}${pick}`.trim(), open: true, decide: false, items: notes("new", c.new_cues, units, c.editable, hints) },
     {
       title: "New map icons",
       hint: "They are on the map of RideWithGPS. To remove or change one, edit the route there.",
       open: true,
-      todo: null,
+      decide: false,
       items: c.new_icons.map((p): CheckItem => ({
         key: `icon|${p.lat}|${p.lon}|${p.text}`,
         text: p.text || "No name",
@@ -111,15 +111,15 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       title: "May be wrong now",
       hint: "These are still in your copy. The route changes here, so check that they still fit.",
       open: true,
-      todo: c.editable ? "decide" : null,
+      decide: c.editable,
       items: notes("check", c.check_cues, units, c.editable),
     },
-    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, todo: null, items: notes("edited", c.edited_cues, units, c.editable) },
+    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, decide: false, items: notes("edited", c.edited_cues, units, c.editable) },
     {
       title: "Removed cues",
       hint: "They are not on the copy. Distances are on the original route.",
       open: false,
-      todo: null,
+      decide: false,
       items: notes("removed", c.removed_cues, units, false),
     },
   ];

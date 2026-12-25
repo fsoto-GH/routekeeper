@@ -71,9 +71,7 @@ export function controlChecks(copy: RouteSummary, cues: CueNote[], drafts: CueDr
   const check = (id: string, name: string, cue: Shown | undefined, at_m: number, at: LatLon): ControlCheck => {
     const out: ControlCheck = { id, name, at_m, at };
     if (cue?.saved && !isControl(cue.type)) {
-      const d = drafts[cue.id];
-      const ticked = d?.do === "keep" || (d?.do === "edit" && d.ticked) || undefined;
-      out.retype = { cue, draft: { do: "edit", text: cue.text, type: CONTROL, ticked } };
+      out.retype = { cue, draft: { do: "edit", text: cue.text, type: CONTROL } };
     } else if (cue?.saved && !isControl(cue.saved.type)) {
       const d = drafts[cue.id];
       out.retyped = { cue, undo: d?.do === "edit" && d.text !== cue.saved.text ? { ...d, type: cue.saved.type } : null };

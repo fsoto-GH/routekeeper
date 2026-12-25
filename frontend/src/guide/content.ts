@@ -212,19 +212,17 @@ If you edit the copy on RideWithGPS, press **Edited it there? Read it again** to
         id: "cues",
         title: "Checking cues",
         summary: "What the lists mean, and how to edit, remove and save.",
-        keywords: "tick checkbox checked new cues wrong reworded removed keep edit undo save missing controls",
+        keywords: "check new cues wrong reworded removed keep edit undo save missing controls",
         body: `
 - **Missing controls** are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. Their map icon can only be added on RideWithGPS.
-- **New cues** are not on the original. Tick one once you have checked it. Pick it to edit or remove it.
+- **New cues** are not on the original. Check each one. Pick it to edit or remove it.
 - **New map icons** are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
 - **May be wrong now** are old cues right where the route changes. **Keep**, **Edit** or **Remove** each.
 - **Reworded cues** and **Removed cues** are there to look back at.
 
-A cue that you are editing is not ticked. **Done** ticks it, and **Cancel** puts it back as it was.
-
 #### Saving
 
-Edits, removals and new cues wait in this browser until you save them to the copy. Ticks and **Keep** are notes to yourself and change nothing on RideWithGPS. If one of those cues was changed on RideWithGPS in the meantime, nothing is saved and the page tells you.
+Edits, removals and new cues wait in this browser until you save them to the copy. **Keep** is a note to yourself and changes nothing on RideWithGPS. If one of those cues was changed on RideWithGPS in the meantime, nothing is saved and the page tells you.
 
 Cues can only be changed here on a copy that routekeeper made.
 `,

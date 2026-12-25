@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { saveCues } from "../api/client";
 import { ApiError, messageOf } from "../api/errors";
-import type { Changes, CueNote } from "../api/types";
+import type { Changes } from "../api/types";
 import { newAttempt } from "../lib/copyRequest";
 import { draftsOf, editsOf, isAdded, keepDrafts, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
 import { CONTROL } from "../lib/controlCues";
@@ -17,29 +17,18 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const ADDED_WITHIN_M = 250; // a cue sits on a point of the route, and those can be far apart
 
-/** The cues that were added, by the id they were added with. */
-function arrived(drafts: CueDrafts, before: Changes, now: Changes): Map<string, CueNote> {
+/** The ids of the drafts that were added and are on the copy now. */
+function arrived(drafts: CueDrafts, before: Changes, now: Changes): Set<string> {
   const known = new Set(before.cues.map((c) => c.id));
-  const found = new Map<string, CueNote>();
+  const found = new Set<string>();
   for (const [id, d] of Object.entries(drafts)) {
     if (!isAdded(d)) continue;
     const cue = now.cues.find((c) => !known.has(c.id) && c.text === d.text && c.type === d.type && Math.abs(c.at_m - d.at_m) < ADDED_WITHIN_M);
     if (!cue) continue;
     known.add(cue.id);
-    found.set(id, cue);
+    found.add(id);
   }
   return found;
-}
-
-/** A saved cue has a new id. If it was ticked off, it still is, and so is a cue that the visitor wrote. */
-function ticksAfter(drafts: CueDrafts, before: Changes, now: Changes | null): [string, CueDraft][] {
-  const added = now ? [...arrived(drafts, before, now).values()].map((c): [string, CueDraft] => [c.id, { do: "keep" }]) : [];
-  return added.concat( before.new_cues.flatMap((old): [string, CueDraft][] => {
-    const d = drafts[old.id];
-    if (d?.do !== "edit" || !d.ticked) return [];
-    const found = now?.new_cues.find((c) => c.text === d.text && c.type === d.type && Math.abs(c.at_m - old.at_m) < 1);
-    return found ? [[found.id, { do: "keep" }]] : [];
-  }));
 }
 
 /** The visitor's changes to the cues of a copy, until they are saved to RideWithGPS. */
@@ -95,8 +84,7 @@ export function useCueEdits(copyRef: CopyRef, changes: Changes, onChanges: (c: C
     setNotice(null);
     try {
       const { changes: now } = await saveCues({ copy: copyRef.id, original: copyRef.original ?? "", attempt: newAttempt(), cues: edits });
-      const left = Object.entries(drafts).filter(([, d]) => d.do === "keep");
-      put(Object.fromEntries([...left, ...ticksAfter(drafts, changes, now)]));
+      put(Object.fromEntries(Object.entries(drafts).filter(([, d]) => d.do === "keep")));
       setNotice(`${plural(edits.length, "change")} saved to the copy.`);
       if (now) onChanges(now);
       else reload();
