@@ -21,20 +21,33 @@ AT_CONTROL_M = 100.0    # riding this close to a control is going to it
 SAME_CONTROL_M = 500.0  # a POI and a cue this close are the same control
 
 _CONTROL = re.compile(r"\bcontr[oô]le?s?\b", re.IGNORECASE)
-_NUMBERED = re.compile(r"^\W*(contr[oô]le?)\s*#?\s*(\d+)\b", re.IGNORECASE)
+_NUMBERED = re.compile(r"^\W*(contr[oô]le?|checkpoint)\s*#?\s*(\d+)\b", re.IGNORECASE)
+
+# "Control Photo: Monroe Harbor. 400 E Monroe" is about Monroe Harbor.
+_KIND = r"(?:photo|info(?:rmation)?|question|open|staffed|manned|un?timed|timed|secret|stop)"
+_SAYS_CONTROL = re.compile(rf"^\W*(?:{_KIND}\s+)?(?:contr[oô]le?|checkpoint)\b(?:\s+{_KIND}(?=\s*(?:[^\w\s]|$)))*(?:\W+(?:at|in)\b)?\W*", re.IGNORECASE)
+# Where the name stops: punctuation, the side of the road, a turn, or a house number.
+_NAME_ENDS = re.compile(r"\s*[,;:(\n]|\.\s|\s+(?:on|to)\s+(?:the\s+)?(?:left|right)\b|\s+turn\s+(?:left|right)\b|\s+\d{3,}(?:\s*-\s*\d+)?\s+\w", re.IGNORECASE)
+UNNAMED = "Control"     # the page knows this one, and says "the next control" instead
 
 
 def _latlon(points) -> list[list[float]]:
     return [[round(float(a), 5), round(float(b), 5)] for a, b in points]
 
 
-def short_name(label: str) -> str:
-    """'Control 2: Walgreen's on right, 2155 Randall Rd' -> 'Control 2'."""
+def short_name(label: str, more: object = "") -> str:
+    """'Control 2: Walgreen's on right, 2155 Randall Rd' -> 'Control 2', and 'Control: BP on right' -> 'BP'.
+
+    `more` is the description, for a control whose label does not name it.  Never empty."""
     m = _NUMBERED.match(label)
     if m:
-        return f"Control {m.group(2)}"
-    text = re.split(r"[,;:(]", label, maxsplit=1)[0].strip() or label.strip()
-    return text if len(text) <= 32 else text[:31].rstrip() + "…"
+        return f"{'Checkpoint' if m.group(1).lower() == 'checkpoint' else 'Control'} {m.group(2)}"
+    for text in (label, more if isinstance(more, str) else ""):
+        text = _SAYS_CONTROL.sub("", text, count=1).strip()
+        text = _NAME_ENDS.split(text, maxsplit=1)[0].strip(" .-–") or text
+        if re.search(r"\w", text) and not text.lower().startswith("http"):
+            return text if len(text) <= 32 else text[:31].rstrip() + "…"
+    return UNNAMED
 
 
 def is_control(poi: dict) -> bool:
@@ -43,16 +56,16 @@ def is_control(poi: dict) -> bool:
 
 
 def _candidates(route: dict):
-    """(lat, lon, label, distance along or None) for every control, best source first."""
+    """(lat, lon, label, description, distance along or None) for every control, best source first."""
     for cue in route.get("course_points") or []:
         label = str(cue.get("n") or "").strip()
         # A generic cue counts only when it names the control, not "Depart control and continue".
         if cue.get("y") is not None and cue.get("x") is not None and (str(cue.get("t") or "").lower() == "control" or _NUMBERED.match(label)):
-            yield float(cue["y"]), float(cue["x"]), label or "Control", cue.get("i")
+            yield float(cue["y"]), float(cue["x"]), label or UNNAMED, cue.get("description"), cue.get("i")
     for poi in route.get("points_of_interest") or []:
         label = str(poi.get("name") or "").strip()
         if poi.get("lat") is not None and poi.get("lng") is not None and is_control(poi):
-            yield float(poi["lat"]), float(poi["lng"]), label or "Control", None
+            yield float(poi["lat"]), float(poi["lng"]), label or UNNAMED, poi.get("description"), None
 
 
 def controls(route: dict, along: np.ndarray) -> list[dict]:
@@ -60,13 +73,14 @@ def controls(route: dict, along: np.ndarray) -> list[dict]:
     lat = np.array([p["y"] for p in track], dtype=float)
     lon = np.array([p["x"] for p in track], dtype=float)
     out: list[dict] = []
-    for la, lo, label, index in _candidates(route):
+    for la, lo, label, more, index in _candidates(route):
         if index is None or not 0 <= int(index) < len(track):
             index = int(haversine_m(la, lo, lat, lon).argmin())
-        at, name = float(along[int(index)]), short_name(label)
-        same = any((c["name"] == name and _NUMBERED.match(label)) or
-                   float(haversine_m(la, lo, c["lat"], c["lon"])) < SAME_CONTROL_M and abs(c["at_m"] - at) < 2 * SAME_CONTROL_M
-                   for c in out)
+        at, name = float(along[int(index)]), short_name(label, more)
+        same = next((c for c in out if (c["name"] == name and _NUMBERED.match(label)) or
+                     float(haversine_m(la, lo, c["lat"], c["lon"])) < SAME_CONTROL_M and abs(c["at_m"] - at) < 2 * SAME_CONTROL_M), None)
+        if same and same["name"] == UNNAMED:
+            same["name"] = name  # the icon can know what the cue does not say
         if not same:
             out.append({"name": name, "label": label, "lat": round(la, 5), "lon": round(lo, 5), "at_m": round(at, 1)})
     return sorted(out, key=lambda c: c["at_m"])

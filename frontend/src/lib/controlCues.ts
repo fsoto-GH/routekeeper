@@ -7,6 +7,10 @@ import { passesOf, placeAt } from "./onRoute";
 
 export const CONTROL = "Control";
 
+const SAVED_WITH = ["control-", "leave-"];
+/** Whether an added cue belongs to a control. */
+export const isForControl = (draftId: string) => SAVED_WITH.some((start) => draftId.startsWith(start));
+
 const NUMBERED = /^\W*(contr[oô]le?|checkpoint)\s*#?\s*\d+\b/i;
 const MENTIONED = /\b(contr[oô]le?|checkpoint)s?\b/i;
 const DEPART = /\b(depart|leave|leaving|exit|continue|proceed|return|retrace|turn (left|right|around))\b/i;
@@ -85,11 +89,11 @@ export function controlChecks(copy: RouteSummary, cues: CueNote[], drafts: CueDr
   const typed = now.filter((c) => isControl(c.type));
   // Not a second cue about a control that has one.
   const byCue = now.filter((c) => isControl(c.type) || (NUMBERED.test(c.text) && !typed.some((t) => near(t, c.at_m, 1000))));
-  const all = byCue.map((c) => check(`control-${c.id}`, nameOf(c.text), c, c.at_m, [c.lat, c.lon]));
+  const all = byCue.map((c) => check(`control-${c.id}`, nameOf(c, copy.controls), c, c.at_m, [c.lat, c.lon]));
   const gone = cues.filter((c) => drafts[c.id]?.do === "remove");
   const isCue = (p: Control, c: CueNote) => near(c, p.at_m, 1000) && metresBetween([p.lat, p.lon], [c.lat, c.lon]) <= 500;
   for (const p of copy.controls) {
-    // The visitor took it out, or it is an icon away from the line: "Missing controls" has those.
+    // The visitor took it out, or it is an icon away from the line: the list of missing controls has those.
     if (byCue.some((c) => isCue(p, c)) || gone.some((c) => isCue(p, c))) continue;
     const at = placeAt(copy.track, copy.length_m, p.at_m);
     if (metresBetween([p.lat, p.lon], at) > ON_SITE_M) continue;
@@ -109,8 +113,12 @@ export function controlChecks(copy: RouteSummary, cues: CueNote[], drafts: CueDr
   return { all: all.length, open };
 }
 
-/** "Control 2: Walgreen's, 2155 Randall Rd" is "Control 2" in a list. */
-function nameOf(text: string): string {
-  const short = NUMBERED.exec(text)?.[0].trim() ?? text.split(/[,;:(]/)[0].trim();
-  return (short || text).slice(0, 40);
+const SAYS_CONTROL = /^\W*(photo |info |open )?(contr[oô]le?|checkpoint)\b( (photo|info|open)(?=\s*(\W|$)))*\W*/i;
+
+/** What the server calls it, or the start of its text for a cue that is not on the copy yet. Never empty. */
+function nameOf(cue: CueNote, controls: Control[]): string {
+  const known = controls.find((p) => Math.abs(p.at_m - cue.at_m) <= 1)?.name.trim();
+  if (known) return known;
+  const short = NUMBERED.exec(cue.text)?.[0] ?? cue.text.replace(SAYS_CONTROL, "").split(/[,;:(]| on (?:left|right)\b/)[0];
+  return /[\p{L}\d]/u.test(short) ? short.trim().slice(0, 40) : CONTROL;
 }

@@ -207,14 +207,14 @@ describe("results", () => {
     await openResults();
     fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "New comparison" }));
     const field = screen.getByLabelText<HTMLInputElement>(/link or route number/);
-    expect(screen.queryByText("Recently compared")).toBeNull(); // its route is still filled in
+    expect(screen.queryByText("Recently Compared")).toBeNull(); // its route is still filled in
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(button("Lakes Loop 166.2 km"));
     expect(field.value).toBe("12345678");
     await screen.findByText("166.2 km, 3 controls", undefined, { timeout: 2000 });
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(button("Clear this list"));
-    expect(screen.queryByText("Recently compared")).toBeNull();
+    expect(screen.queryByText("Recently Compared")).toBeNull();
     expect(localStorage.getItem("routekeeper.routes")).toBeNull();
   });
 
@@ -232,7 +232,7 @@ describe("results", () => {
   it("says so when nothing differs", async () => {
     await openResults({ differences: [] });
     expect(screen.getByText("No differences found. Your ride followed the route.")).toBeTruthy();
-    expect(screen.queryByText("Possible route changes")).toBeNull();
+    expect(screen.queryByText("Possible Route Changes")).toBeNull();
   });
 
   it("goes back to the form with the route still filled in", async () => {

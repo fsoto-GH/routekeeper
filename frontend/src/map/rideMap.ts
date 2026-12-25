@@ -6,7 +6,7 @@ import type { Units } from "../lib/units";
 import { controlFeatures, controlMarks, distanceFeatures, linesFeature, type MapBase, type MapDrawing } from "./mapData";
 import { ARROW_PIXEL_RATIO, arrowImages, arrowLayers } from "./arrows";
 import { CONTROL_SOURCE, DIFFERENCE_SOURCE, DISTANCE_SOURCE, distanceLayers, FIRST_DISTANCE_LAYER, lineLayers, readToken, RIDE_SOURCE, ROUTE_SOURCE } from "./mapStyles";
-import { spreadOffsets } from "./spread";
+import { placeLabels, spreadOffsets, type Point } from "./spread";
 
 const MAX_ZOOM = 16;
 const MARK_GAP_PX = 36;
@@ -66,6 +66,7 @@ function paddingFor(width: number, height: number) {
 export class RideMap {
   private readonly map: LibreMap;
   private readonly marks = new Map<number, { marker: Marker; button: HTMLButtonElement }>();
+  private readonly names: { marker: Marker; text: HTMLElement; width: number }[] = [];
   private places: { marker: Marker; button: HTMLButtonElement }[] = [];
   private drawnPlaces: MapPlace[] | undefined;
   private readonly spot = new Marker({ element: spotElement() });
@@ -217,8 +218,13 @@ export class RideMap {
       const text = document.createElement("span");
       text.textContent = name;
       element.append(text);
-      new Marker({ element }).setLngLat([at[1], at[0]]).addTo(this.map);
+      this.names.push({ marker: new Marker({ element }).setLngLat([at[1], at[0]]).addTo(this.map), text, width: 0 });
     }
+    // The names get another width once their font is there.
+    void document.fonts?.ready.then(() => {
+      for (const n of this.names) n.width = 0;
+      this.placeNumbers();
+    });
   }
 
   private addNumbers(): void {
@@ -259,14 +265,23 @@ export class RideMap {
 
   private placeNumbers(): void {
     const markers = [...this.marks.values()].map((m) => m.marker);
-    const offsets = spreadOffsets(
-      markers.map((m) => {
-        const { x, y } = this.map.project(m.getLngLat());
-        return [x, y];
-      }),
-      MARK_GAP_PX,
-    );
+    const pointOf = (m: Marker): Point => {
+      const { x, y } = this.map.project(m.getLngLat());
+      return [x, y];
+    };
+    const points = markers.map(pointOf);
+    const offsets = spreadOffsets(points, MARK_GAP_PX);
     markers.forEach((m, i) => m.setOffset(offsets[i]));
+
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    for (const n of this.names) n.width ||= n.text.offsetWidth;
+    const sides = placeLabels(
+      this.names.map((n) => pointOf(n.marker)),
+      this.names.map((n) => n.width),
+      points.map(([x, y], i) => [x + offsets[i][0], y + offsets[i][1]]),
+      [clientWidth, clientHeight],
+    );
+    this.names.forEach(({ text }, i) => (text.dataset.side = sides[i] ?? "none"));
   }
 
   /** The background counts as missing when no tile of the current view arrived. */

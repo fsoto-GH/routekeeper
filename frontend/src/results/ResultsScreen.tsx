@@ -173,13 +173,13 @@ export function ResultsScreen({ comparison, units, visible = true, onRestart, on
           {differences.length === 0 && <p>No differences found. Your ride followed the route.</p>}
           {differences.length > 0 && (
             <section aria-labelledby="changes-title">
-              <div className="rk-titled"><h2 id="changes-title">Possible route changes</h2><HelpLink to="differences" /></div>
+              <div className="rk-titled"><h2 id="changes-title">Possible Route Changes</h2><HelpLink to="differences" /></div>
               {changes.length ? list(changes) : <p className="rk-dim">None found.</p>}
             </section>
           )}
           {others.length > 0 && (
             <section aria-labelledby="others-title" className="rk-side__others">
-              <h2 id="others-title">Other differences</h2>
+              <h2 id="others-title">Other Differences</h2>
               {list(others)}
             </section>
           )}

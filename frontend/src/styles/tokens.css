@@ -50,7 +50,8 @@
   /* ── Status (bg / border / text, from the portfolio badges) ── */
   --rk-success-bg: #0b2e22; --rk-success-border: #1D9E75; --rk-success-text: #5DCAA5;
   --rk-danger-bg: #2d0a0a;  --rk-danger-border: #A32D2D;  --rk-danger-text: #F09595;
-  --rk-neutral-text: #B4B2A9;
+  --rk-warn-bg: #2a1d00;    --rk-warn-border: #854F0B;    --rk-warn-text: #fbbf24;
+  --rk-neutral-bg: #2a2a28; --rk-neutral-border: #5F5E5A; --rk-neutral-text: #B4B2A9;
 
   /* ── Map (lines are read by src/map/mapStyles.ts) ── */
   --rk-map-bg: #121212;

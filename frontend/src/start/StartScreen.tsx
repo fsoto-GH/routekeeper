@@ -73,7 +73,7 @@ export function StartScreen({ units, routeText, onRouteText, signInFailed, onCom
         )}
         <fieldset className="rk-start__form" disabled={busy} onChange={clearError}>
           <div className="rk-start__intro">
-            <h1>Compare a route with your ride</h1>
+            <h1>Compare a Route With Your Ride</h1>
             <p className="rk-wide">See where you left the route, and decide which of those changes belong in a new copy.</p>
           </div>
           <div className="rk-start__cards">

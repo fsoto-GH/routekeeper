@@ -15,7 +15,7 @@ from ..geo.core import InputError, haversine_m
 from ..geo.splice import shown_along
 from ..geo.trackdiff import Section, track_diff
 from .copy import MADE_FROM
-from .present import _icons, _latlon, _near, _section, controls, is_control, route_summary, short_name
+from .present import SAME_CONTROL_M, UNNAMED, _icons, _latlon, _near, _section, controls, is_control, route_summary, short_name
 
 SAME_CUE_M = 60.0     # the same cue, moved a little
 SAME_PLACE_M = 30.0   # another text this close is the same cue, reworded
@@ -84,6 +84,7 @@ def _pair(old: list[dict], new: list[dict], places: list[Optional[float]]) -> di
 def _lost_controls(original: dict, copy: dict, removed: list[dict]) -> list[dict]:
     """Controls of the original that are not on the copy's cue sheet."""
     lost = [{"text": short_name(c["text"]), "lat": c["lat"], "lon": c["lon"]} for c in removed if c["type"].lower() == "control"]
+    from_cues = list(lost)
     track = copy["track_points"]
     lat, lon = (np.array([p[k] for p in track], dtype=float) for k in ("y", "x"))
     stops = [p for p in copy.get("points_of_interest") or [] if p.get("lat") is not None and p.get("lng") is not None]
@@ -96,9 +97,12 @@ def _lost_controls(original: dict, copy: dict, removed: list[dict]) -> list[dict
         if poi.get("lat") is None or poi.get("lng") is None or not is_control(poi):
             continue
         at = float(poi["lat"]), float(poi["lng"])
+        if any(haversine_m(*at, c["lat"], c["lon"]) < SAME_CONTROL_M for c in from_cues):
+            continue  # its cue is lost too, and that is one control
         if not any(haversine_m(*at, float(p["lat"]), float(p["lng"])) < 30 and attached(p) for p in stops):
-            lost.append({"text": short_name(str(poi.get("name") or "").strip() or "Control"), "lat": round(at[0], 5), "lon": round(at[1], 5)})
-    return list({c["text"]: c for c in reversed(lost)}.values())[::-1]
+            lost.append({"text": short_name(str(poi.get("name") or "").strip(), poi.get("description")), "lat": round(at[0], 5), "lon": round(at[1], 5)})
+    # Two unnamed controls are two, at different places.
+    return list({(c["text"], c["lat"], c["lon"]) if c["text"] == UNNAMED else c["text"]: c for c in reversed(lost)}.values())[::-1]
 
 
 def _new_icons(original: dict, copy: dict, along: np.ndarray) -> list[dict]:

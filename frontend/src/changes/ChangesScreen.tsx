@@ -34,7 +34,7 @@ export function ChangesScreen({ copyRef, made, units, onOriginal, onBack }: Prop
   }
   return (
     <main className="rk-changes-wait">
-      <Title>{made ? made.name : "Changes in a copy"}</Title>
+      <Title>{made ? made.name : "Changes in a Copy"}</Title>
       {made && <p>Your copy is ready on RideWithGPS.</p>}
       {failed && <NotAsAsked wanted={failed} />}
       {busy && <p role="status">Reading the copy and the original...</p>}

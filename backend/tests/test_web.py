@@ -232,9 +232,37 @@ def test_personal_token_is_local_only():
     assert "shh" not in repr(Settings(**OAUTH))
 
 
+@pytest.mark.parametrize("label, name", [  # as they are written on a real route
+    ('Control Photo: Monroe Harbor. 400 E Monroe, Chicago IL; photo of "Juicy Juice."', "Monroe Harbor"),
+    ("Control : Casey's on right, 1301 E Main St, Griffith IN", "Casey's"),
+    ("Control: Amstar gas station on left 878 Broadway Ave Chesterton, IN", "Amstar gas station"),
+    ("Control Open: McDonalds turn right on Lincoln Highway 33, 1706 Elkhart Rd Goshen, IN", "McDonalds"),
+    ("Control: Circle K  106 Broad St Montpelier,OH (24 hours)", "Circle K"), ("Control:: Taco Bell 1462 N Shoop Ave", "Taco Bell"),
+    ("Photo control at Stone Arch Bridge", "Stone Arch Bridge"), ("Control Open Range Cafe", "Open Range Cafe"),
+    ("Control: 7-Eleven on right", "7-Eleven"), ("Control: 105 W Main St, Eagle", "105 W Main St"),
+    ("Controls Inc", "Controls Inc"),
+])
+def test_a_control_goes_by_the_name_of_its_place(label, name):
+    assert short_name(label) == name
+
+
+@pytest.mark.parametrize("label", ["", " ", "Control", "Control:", "Control Photo", "CONTROL - ", "Photo control", "Checkpoint", "...", "Control: ."])
+def test_a_control_without_a_name_is_never_empty(label):
+    assert short_name(label) == short_name(label, None) == short_name(label, "https://example.com") == "Control"
+    assert short_name(label, "Casey's, 12 Main St") == "Casey's"
+
+
+def test_an_unnamed_control_takes_the_name_of_its_icon():
+    lat, lon = (float(v) for v in PROJ.to_latlon([(3000.0, 0.0)])[0])
+    r = route_json(WAY, cues=[{"x": lon, "y": lat, "i": 150, "t": "Control", "n": "Control"}],
+                   pois=[{"lat": lat, "lng": lon, "name": "Control: Cafe", "poi_type_name": "control"}])
+    assert [c["name"] for c in route_summary(r, "1")["controls"]] == ["Cafe"]
+
+
 def test_control_names_and_duplicates():
     assert short_name("Control 2: Walgreen's on right, 2155 Randall Rd") == "Control 2"
     assert short_name("Harvard, IL") == "Harvard"
+    assert short_name("Checkpoint 3 - bridge") == "Checkpoint 3"
     lat, lon = (float(v) for v in PROJ.to_latlon([(3000.0, 0.0)])[0])
     r = route_json(WAY, cues=[{"x": lon, "y": lat, "i": 150, "t": "Control", "n": "Control 1: cafe"},
                               {"x": lon, "y": lat, "i": 151, "t": "Generic", "n": "Depart control and continue"}],

@@ -25,7 +25,7 @@ export function CrossingsCard({ crossings, units, shown, onShow }: Props) {
   const left = missing.filter((c) => !ticked.has(c.id)).length;
   return (
     <section aria-labelledby="rails-title">
-      <div className="rk-titled"><h2 id="rails-title" tabIndex={-1}>Railroad crossings</h2><HelpLink to="railroad-crossings" /></div>
+      <div className="rk-titled"><h2 id="rails-title" tabIndex={-1}>Railroad Crossings</h2><HelpLink to="railroad-crossings" /></div>
       <div className="rk-checklist rk-rails">
         <p className="rk-dim" role="status">
           {search === "busy"

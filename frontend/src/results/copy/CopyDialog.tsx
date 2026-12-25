@@ -17,7 +17,7 @@ export function CopyDialog({ state, facts, onCrossings, onRestart }: Props) {
   if (!open) return null;
 
   return (
-    <Dialog title="Create an edited copy" step={step.at} locked={busy} onClose={state.close}>
+    <Dialog title="Create an Edited Copy" step={step.at} locked={busy} onClose={state.close}>
       {(close) =>
         step.at === "form" ? (
           <CopyForm state={state} account={step.account} facts={facts} onCancel={close} onCrossings={onCrossings} onRestart={onRestart} />

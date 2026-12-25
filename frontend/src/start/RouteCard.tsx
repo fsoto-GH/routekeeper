@@ -83,7 +83,7 @@ export function RouteCard({ text, onText, input, preview, units }: Props) {
       )}
       {preview.status !== "ready" && preview.status !== "loading" && recent.length > 0 && (
         <section className="rk-recent" aria-labelledby="recent-title">
-          <h3 id="recent-title">Recently compared</h3>
+          <h3 id="recent-title">Recently Compared</h3>
           <ul className="rk-rides">
             {recent.map((r) => (
               <li key={r.id}>

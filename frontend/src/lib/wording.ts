@@ -20,8 +20,15 @@ const KIND_TEXT: Record<DifferenceKind, string> = {
 
 export const kindText = (d: Difference) => (d.repeat ? "Route doubles back" : KIND_TEXT[d.kind]);
 
-/** Where a difference is: "1.7 km after Harvard", "At Harvard control", "At the start". */
+/** What the server calls a control that has no name of its own. */
+const UNNAMED = /^(control|checkpoint)?$/i;
+
+/** Where a difference is: "1.7 km after Harvard", "At Harvard control", "At the start", "1.7 km after the previous control". */
 export function placeText(near: Near, units: Units): string {
+  if (UNNAMED.test(near.name.trim())) {
+    if (Math.abs(near.offset_m) < AT_CONTROL_M) return "At a control";
+    return `${lengthText(Math.abs(near.offset_m), units)} ${near.offset_m > 0 ? "after the previous" : "before the next"} control`;
+  }
   const isEnd = near.name === "Start" || near.name === "Finish";
   const name = isEnd ? `the ${near.name.toLowerCase()}` : near.name;
   if (Math.abs(near.offset_m) < AT_CONTROL_M) {

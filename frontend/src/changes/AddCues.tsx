@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { CueNote, LatLon, RouteSummary } from "../api/types";
 import { isAdded, type AddedCue, type CueDraft, type CueDrafts } from "../lib/cueDrafts";
 import { placeAt } from "../lib/onRoute";
 import { distance, PER_UNIT, type Units } from "../lib/units";
-import { controlChecks, type ControlCheck, leaveId } from "../lib/controlCues";
+import { controlChecks, type ControlCheck, isForControl, leaveId } from "../lib/controlCues";
 import { PERMANENT_CONTROLS } from "../lib/rusa";
-import { findText, missingCrossings, nothingText, type RailCue } from "../lib/railCues";
+import { isRail, loadText, missingCrossings, nothingText, type RailCue } from "../lib/railCues";
 import { HelpLink } from "../guide/HelpLink";
 import { useCrossings } from "../roads/useCrossings";
 import { CueForm, CueSymbol } from "./CueForm";
+import { Progress } from "./parts";
 
 /** The place of a new cue while it is being added. `passes` has more than one entry where the route comes by again. */
 export interface Placing {
@@ -57,68 +58,70 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
   };
   const toOwn = () => ownTitle.current?.focus({ preventScroll: true });
 
+  const byPlace = <T extends { at_m: number }>(rows: T[]) => rows.sort((a, b) => a.at_m - b.at_m);
+  const mine = (of: (id: string) => boolean) => added.filter(([id]) => of(id));
+  /** A cue that was added stays where it came from until it is saved. */
+  const addedRow = ([id, cue]: [string, AddedCue], title: RefObject<HTMLElement>) => ({
+    at_m: cue.at_m,
+    row: (
+      <AddedRow key={id} cue={cue} place={where(cue.at_m)} shown={shown === id} locked={locked} onShow={() => onShow(id, [cue.lat, cue.lon])} onDraft={(d) => {
+        onDrafts([[id, d]]);
+        title.current?.focus({ preventScroll: true });
+      }} />
+    ),
+  });
+  const controlRows = byPlace([
+    ...controls.open.map((c) => ({ at_m: c.at_m, row: <ControlRow key={c.id} check={c} place={where(c.at_m)} shown={shown === c.id} locked={locked} onShow={() => onShow(c.id, c.at)} onDraft={fixControl} /> })),
+    ...mine(isForControl).map((e) => addedRow(e, controlTitle)),
+  ]);
+  const railRows = byPlace([
+    ...missing.map((c) => ({
+      at_m: c.at_m,
+      row: (
+        <Row key={c.id} cue={c} place={where(c.at_m)} shown={shown === c.id} onShow={() => onShow(c.id, [c.lat, c.lon])}>
+          <button type="button" className="rk-btn rk-cue__add" aria-label={`Add: ${where(c.at_m)} ${c.text}`} disabled={locked} onClick={() => addRails([c])}>Add</button>
+        </Row>
+      ),
+    })),
+    ...mine(isRail).map((e) => addedRow(e, railTitle)),
+  ]);
+  const own = mine((id) => !isRail(id) && !isForControl(id));
+
   return (
-    <>
-      <div className="rk-checklist">
+    <div className="rk-checklist rk-add">
+      <section aria-labelledby="add-controls">
         <div className="rk-checklist__title">
-          <h3 ref={controlTitle} tabIndex={-1}>Controls</h3>
-          {toDo > 0 && <span className="rk-checklist__count">{toDo}</span>}
+          <h3 id="add-controls" ref={controlTitle} tabIndex={-1}>Controls</h3>
           <HelpLink to="controls" />
+          {controls.all > 0 && <Progress done={controls.all - toDo} of={controls.all} what="have the cues they need" />}
         </div>
         <p className="rk-dim" role="status">{controlText(controls.all, toDo, toDo === 0 && controlChecks(copy, cues, {}).open.length > 0)}</p>
-        {controls.open.length > 0 && (
-          <ul>
-            {controls.open.map((c) => (
-              <ControlRow key={c.id} check={c} place={where(c.at_m)} shown={shown === c.id} locked={locked} onShow={() => onShow(c.id, c.at)} onDraft={fixControl} />
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="rk-checklist">
+        <Rows rows={controlRows} />
+      </section>
+      <section aria-labelledby="add-rails">
         <div className="rk-checklist__title">
-          <h3 ref={railTitle} tabIndex={-1}>Railroad crossings</h3>
-          {missing.length > 0 && <span className="rk-checklist__count">{missing.length}</span>}
+          <h3 id="add-rails" ref={railTitle} tabIndex={-1}>Railroad Crossings</h3>
           <HelpLink to="railroad-crossings" />
+          {missing.length > 0 && <span className="rk-checklist__count">{missing.length}</span>}
+          {!Array.isArray(search) && (
+            <button type="button" className={`rk-btn${search === "busy" ? " rk-btn--busy" : ""}`} aria-label={search === "idle" ? "Find railroad crossings" : undefined} aria-disabled={search === "busy" || undefined} onClick={() => search !== "busy" && find()}>
+              {search === "busy" ? "Looking..." : search === "failed" ? "Try again" : "Find"}
+            </button>
+          )}
+          {missing.length > 1 && <button type="button" className="rk-btn" aria-label={`Add all ${missing.length} crossings`} disabled={locked} onClick={() => addRails(missing)}>Add all</button>}
         </div>
         <p className="rk-dim" role="status">{railText(search, all.length, missing.length, copy.length_m)}</p>
-        {missing.length > 0 && (
-          <ul>
-            {missing.map((c) => (
-              <Row key={c.id} cue={c} place={where(c.at_m)} shown={shown === c.id} onShow={() => onShow(c.id, [c.lat, c.lon])}>
-                <button type="button" className="rk-btn rk-cue__add" aria-label={`Add: ${where(c.at_m)} ${c.text}`} disabled={locked} onClick={() => addRails([c])}>Add</button>
-              </Row>
-            ))}
-          </ul>
-        )}
-        {(!Array.isArray(search) || missing.length > 1) && (
-          <div className="rk-checklist__foot">
-            {Array.isArray(search) ? (
-              <button type="button" className="rk-btn" disabled={locked} onClick={() => addRails(missing)}>Add all {missing.length}</button>
-            ) : (
-              <button type="button" className={`rk-btn${search === "busy" ? " rk-btn--busy" : ""}`} aria-disabled={search === "busy" || undefined} onClick={() => search !== "busy" && find()}>
-                {search === "busy" ? "Looking..." : search === "failed" ? "Try again" : "Find railroad crossings"}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="rk-checklist">
+        <Rows rows={railRows} />
+      </section>
+      <section aria-labelledby="add-own">
         <div className="rk-checklist__title">
-          <h3 ref={ownTitle} tabIndex={-1}>Your own cues</h3>
-          {added.length > 0 && <span className="rk-checklist__count">{added.length}</span>}
+          <h3 id="add-own" ref={ownTitle} tabIndex={-1}>Custom Cues</h3>
+          {own.length > 0 && <span className="rk-checklist__count">{own.length}</span>}
+          {!placing && <button type="button" className="rk-btn" aria-label="Add a cue" disabled={locked} onClick={() => onPlacing({ m: null, passes: [] })}>Add</button>}
         </div>
-        <p className="rk-dim">{added.length ? "They are added to the copy when you save." : "Add one anywhere on the route, for example for a hazard."}</p>
-        {added.length > 0 && (
-          <ul>
-            {added.map(([id, cue]) => (
-              <AddedRow key={id} cue={cue} place={where(cue.at_m)} shown={shown === id} locked={locked} onShow={() => onShow(id, [cue.lat, cue.lon])} onDraft={(d) => {
-                onDrafts([[id, d]]);
-                toOwn();
-              }} />
-            ))}
-          </ul>
-        )}
-        {placing ? (
+        <p className="rk-dim">Anywhere on the route, such as for a hazard.</p>
+        <Rows rows={own.map((e) => addedRow(e, ownTitle))} />
+        {placing && (
           <NewCueForm
             copy={copy}
             units={units}
@@ -134,18 +137,16 @@ export function AddCues({ copy, cues, drafts, locked, units, shown, onShow, onDr
               onDrafts([[newId(drafts), cue]]);
             }}
           />
-        ) : (
-          <div className="rk-checklist__foot">
-            <button type="button" className="rk-btn" disabled={locked} onClick={() => onPlacing({ m: null, passes: [] })}>Add a cue</button>
-          </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }
 
+const Rows = ({ rows }: { rows: { row: ReactNode }[] }) => (rows.length ? <ul>{rows.map((r) => r.row)}</ul> : null);
+
 function controlText(all: number, toDo: number, unsaved: boolean): ReactNode {
-  if (!all) return "This copy has no controls that routekeeper can find. To add one, use Add a cue with the symbol Control.";
+  if (!all) return "This copy has no controls that routekeeper can find. You can add one under Custom Cues, with the symbol Control.";
   if (toDo) {
     return (
       <>
@@ -154,7 +155,7 @@ function controlText(all: number, toDo: number, unsaved: boolean): ReactNode {
     );
   }
   if (unsaved) return "Nothing is missing any more once you save the copy.";
-  return `${all === 1 ? "The control has" : `All ${all} controls have`} a Control cue, and a cue for how to leave where one is needed.`;
+  return null; // the count says it
 }
 
 interface ControlRowProps {
@@ -180,7 +181,7 @@ function ControlRow({ check, place, shown, locked, onShow, onDraft }: ControlRow
         {retyped && button("Undo", () => onDraft(retyped.cue.id, retyped.undo))}
         {missing && <p>It has no Control cue.</p>}
         {missing && button("Add a Control cue", () => onDraft(`control-${Math.round(missing.at_m)}`, missing))}
-        {missing === null && <p>It has no Control cue. The route comes by here more than once, so use Add a cue below to pick which time.</p>}
+        {missing === null && <p>It has no Control cue. The route comes by here more than once, so add it under Custom Cues, where you can pick which time.</p>}
         {leave && !writing && <p>No cue says how to leave it.</p>}
         {leave && !writing && button("Add how to leave", () => {
           if (!shown) onShow();
@@ -214,7 +215,7 @@ function newId(drafts: CueDrafts): string {
 function railText(search: unknown, all: number, missing: number, length_m: number): string {
   if (search === "busy") return "Reading the map along the whole route...";
   if (search === "failed") return "The map could not be read.";
-  if (!Array.isArray(search)) return findText(length_m);
+  if (!Array.isArray(search)) return loadText(length_m);
   if (!missing) return nothingText(all, "a cue");
   const have = all - missing;
   return `${missing === 1 ? "This one has" : "These have"} no cue yet.${have ? ` ${have} other${have === 1 ? " has" : "s have"} one.` : ""} The map can be out of date, so check them. A cue is on the cue sheet, not on the RideWithGPS map.`;

@@ -78,3 +78,12 @@ it("does not guess which time, where the route comes by more than once", () => {
   const [found] = controlChecks(route([icon("Casey's", 5000)], back, 2 * LENGTH), [], {}).open;
   expect([found.missing, found.leave]).toEqual([null, undefined]);
 });
+
+it("names a control by its place, and never leaves the name empty", () => {
+  const name = (text: string, controls: Control[] = []) => check([cue(text, "Control", 5000)], controls).open[0][0];
+  expect(name("Control: Casey's on right, 1301 E Main St")).toBe("Casey's");
+  expect(name("Control Photo: Monroe Harbor, 400 E Monroe")).toBe("Monroe Harbor");
+  expect(["Control", "Control:", "Control Photo", " - ", ""].map((t) => name(t))).toEqual(Array(5).fill("Control"));
+  expect(name("Control", [{ ...icon("BP", 5000) }])).toBe("BP"); // the server knew it from the icon
+  expect(name("Control", [{ ...icon("BP", 5000), name: "" }])).toBe("Control");
+});

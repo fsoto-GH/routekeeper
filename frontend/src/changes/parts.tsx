@@ -16,3 +16,13 @@ export const NotAsAsked = ({ wanted }: { wanted: Visibility }) => (
       : "This copy could not be made public, so riders may not be able to see it. Change that on RideWithGPS."}
   </p>
 );
+
+/** "2 of 3", with a check mark when that is all of them. */
+export function Progress({ done, of, what }: { done: number; of: number; what: string }) {
+  const all = done === of;
+  return (
+    <span className="rk-checklist__count" data-done={all || undefined}>
+      {done} of {of}<span className="rk-hidden"> {what}</span>{all && <span aria-hidden="true"> ✓</span>}
+    </span>
+  );
+}

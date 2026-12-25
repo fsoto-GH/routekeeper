@@ -115,8 +115,8 @@
 }
 .rk-control-mark span {
   position: absolute;
-  left: 21px;
-  top: -12px;
+  left: 18px; /* which side has room: see placeLabels in spread.ts */
+  top: -14px;
   color: var(--rk-text);
   font-family: var(--rk-font-heading);
   font-size: var(--rk-text-md);
@@ -124,6 +124,12 @@
   -webkit-text-stroke: 4px var(--rk-map-bg);
   paint-order: stroke fill;
 }
+
+.rk-control-mark span[data-side='left'] { left: auto; right: 18px; }
+.rk-control-mark span[data-side='above'], .rk-control-mark span[data-side='below'] { left: 50%; transform: translateX(-50%); }
+.rk-control-mark span[data-side='above'] { top: auto; bottom: 16px; }
+.rk-control-mark span[data-side='below'] { top: 16px; }
+.rk-control-mark span[data-side='none'] { visibility: hidden; }
 
 /* ── Phone: keep this block last ── */
 @media (max-width: 700px) {

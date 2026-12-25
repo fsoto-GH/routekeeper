@@ -26,7 +26,7 @@ const TABS: [RideTab, string][] = [
 export function RideCard({ tab, onTab, files, onFiles, ...picker }: Props) {
   return (
     <section className="rk-panel" aria-labelledby="ride-title">
-      <h2 id="ride-title">Your ride</h2>
+      <h2 id="ride-title">Your Ride</h2>
       <div className="rk-tabs" role="group" aria-label="Where your ride comes from">
         {TABS.map(([id, name]) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)}>

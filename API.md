@@ -43,7 +43,7 @@ interface Difference {
   route_line: LatLon[];      // the route section; may be empty or a single point for a spur
   ride_line: LatLon[];       // in the route's direction; empty for a gap
   side_trips: { cuts: [number, number][]; at_m: number; length_m: number; turned_back: boolean }[];  // stops and wrong turns, in a detour. turned_back: out and back along the same road and not to a control, so the page leaves it out at first. To leave one out, drop the ride_line points between the two indices of each cut; the line gets length_m shorter
-  near: { name: string; offset_m: number };  // nearest control, Start or Finish; negative = before it
+  near: { name: string; offset_m: number };  // nearest control, Start or Finish; negative = before it. A control without a name is "Control"
 }
 
 interface Comparison {
@@ -131,8 +131,8 @@ What the kinds mean for the page:
 
 | Kind | Meaning | Section | Starts as |
 |---|---|---|---|
-| `detour` | rode another way | Possible route changes | undecided |
-| `skip` | a piece of the route was not ridden, with almost no riding instead | Possible route changes | undecided |
-| `spur` | left and came back to the same place | Other differences | keep the route |
-| `controle` | a stop at a control | Other differences | keep the route |
-| `gap` | no ride data there | Other differences | no choice |
+| `detour` | rode another way | Possible Route Changes | undecided |
+| `skip` | a piece of the route was not ridden, with almost no riding instead | Possible Route Changes | undecided |
+| `spur` | left and came back to the same place | Other Differences | keep the route |
+| `controle` | a stop at a control | Other Differences | keep the route |
+| `gap` | no ride data there | Other Differences | no choice |

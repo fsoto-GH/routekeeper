@@ -46,11 +46,38 @@
   font-weight: 700;
   text-align: center;
 }
-.rk-checklist > p { padding: 0 14px 8px; font-size: var(--rk-text-sm); }
+.rk-checklist__count[data-done] { background: var(--rk-success-bg); color: var(--rk-success-text); }
+.rk-checklist summary h3 { display: flex; align-items: center; gap: 10px; }
+/* All as wide as the longest, so the titles line up. */
+.rk-tag {
+  width: 88px;
+  padding: 3px 0;
+  border: 1px solid var(--rk-neutral-border);
+  border-radius: var(--rk-radius-sm);
+  background: var(--rk-neutral-bg);
+  color: var(--rk-neutral-text);
+  font-size: var(--rk-text-xs);
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.rk-tag[data-tag='New'] { border-color: var(--rk-success-border); background: var(--rk-success-bg); color: var(--rk-success-text); }
+.rk-tag[data-tag='Check'] { border-color: var(--rk-warn-border); background: var(--rk-warn-bg); color: var(--rk-warn-text); }
+.rk-tag[data-tag='Missing'] { border-color: var(--rk-danger-border); background: var(--rk-danger-bg); color: var(--rk-danger-text); }
+.rk-checklist > p, .rk-add p.rk-dim { padding: 0 14px 8px; font-size: var(--rk-text-sm); }
 .rk-rails > p { padding-top: 12px; }
 .rk-checklist__title { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
 .rk-checklist__foot { padding: 4px 14px 14px; }
-.rk-checklist > ul + .rk-checklist__foot, .rk-checklist > .rk-cue__form { padding-top: 14px; border-top: 1px solid var(--rk-border); }
+.rk-checklist > ul + .rk-checklist__foot, .rk-add section > .rk-cue__form { padding-top: 14px; border-top: 1px solid var(--rk-border); }
+/* ── Adding cues: one card with a part for each way ── */
+.rk-add section + section { border-top: 1px solid var(--rk-border); }
+.rk-add .rk-checklist__title { min-height: 52px; }
+.rk-add .rk-checklist__title > .rk-btn { margin-left: auto; min-width: 72px; height: 36px; padding: 0 14px; font-size: var(--rk-text-sm); position: relative; }
+.rk-add .rk-checklist__title > .rk-btn::after { content: ''; position: absolute; inset: -4px 0; }
+.rk-add .rk-checklist__count[data-done], .rk-add .rk-help + .rk-checklist__count:last-child { margin-left: auto; }
+.rk-add p.rk-dim { margin-top: -10px; padding-bottom: 12px; }
+.rk-add p.rk-dim:empty { display: none; }
 .rk-checklist li {
   --text-at: 112px; /* where the text of a cue starts: 14 + 58 + 10 + 20 + 10 */
   display: grid;
@@ -70,6 +97,8 @@
   overflow-wrap: anywhere;
 }
 .rk-cue__head:focus-visible { outline-offset: -2px; }
+.rk-cue__tick { width: var(--rk-tap); height: var(--rk-tap); display: grid; place-items: center; cursor: pointer; }
+.rk-cue__tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--rk-accent); }
 .rk-checklist button[data-place] { display: grid; grid-template-columns: 58px 20px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .rk-checklist .rk-figure { font-size: 1.0625rem; color: var(--rk-text-2); text-align: right; }
 .rk-checklist small { display: block; color: var(--rk-text-2); font-size: var(--rk-text-sm); }

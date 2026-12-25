@@ -5,7 +5,7 @@ import { comparison, difference } from "../test/fixture";
 import { controlMarks, differenceFeatures, distanceFeatures, linesFeature, numberMarks, routeFeature, viewBounds } from "./mapData";
 import { lineLayers } from "./mapStyles";
 import { arrowLayers } from "./arrows";
-import { spreadOffsets, type Point } from "./spread";
+import { placeLabels, spreadOffsets, type Point } from "./spread";
 
 const { differences, route } = comparison;
 const props = (decisions: Parameters<typeof differenceFeatures>[1], items = differences) =>
@@ -93,6 +93,25 @@ it("draws the ride over the route and differences on top", () => {
   expect(layers.slice(0, 3).map((l) => l.id)).toEqual(["rk-difference-removed", "rk-route", "rk-ride"]);
   expect(layers[1].paint!["line-color"]).toBe("--rk-map-route");
   expect(layers.slice(3).every((l) => l.source === "rk-differences")).toBe(true);
+});
+
+describe("names of controls", () => {
+  const place = (marks: Point[], circles: Point[] = []) => placeLabels(marks, marks.map(() => 80), circles, [400, 300]);
+
+  it("go to a side with room", () => {
+    expect(place([[100, 100]])).toEqual(["right"]);
+    expect(place([[380, 100]])).toEqual(["left"]); // the edge of the map
+    expect(place([[100, 100], [150, 100], [200, 100]])).toEqual(["left", "above", "right"]);
+    expect(place([[100, 100]], [[140, 95]])).toEqual(["left"]);
+  });
+
+  it("are left out where there is none, but the two ends stay", () => {
+    const crowd = Array.from({ length: 12 }, (_, i): Point => [100 + i * 10, 100]);
+    const sides = place(crowd);
+    expect([sides[0], sides[11]].includes(null)).toBe(false);
+    expect(sides).toContain(null);
+    expect(place([])).toEqual([]);
+  });
 });
 
 describe("spreading marks", () => {

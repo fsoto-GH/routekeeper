@@ -37,29 +37,29 @@ export const GUIDE: Category[] = [
     sections: [
       {
         id: "how-it-works",
-        title: "How it works",
+        title: "How It Works",
         summary: "From a pre-ride to an updated copy of the route.",
         keywords: "overview steps workflow brevet rusa organizer approval",
         body: `
-1. **Compare**: give the route and the ride. See [Route and ride](#guide/route-and-ride).
+1. **Compare**: give the route and the ride. See [Route and Ride](#guide/route-and-ride).
 2. Decide for each difference: **Use my line** or **Keep the route**. See [Deciding](#guide/deciding).
-3. **Create an edited copy** makes a new route on your RideWithGPS account. See [Creating the copy](#guide/creating).
-4. Check the cues of the copy, add what is missing, and save. See [Checking the copy](#guide/checking).
+3. **Create an edited copy** makes a new route on your RideWithGPS account. See [Creating the Copy](#guide/creating).
+4. Check the cues of the copy, add what is missing, and save. See [Checking the Copy](#guide/checking).
 
 RUSA approves brevet routes, so the original is only read. All changes go into the copy.
 `,
       },
       {
         id: "route-and-ride",
-        title: "Route and ride",
+        title: "Route and Ride",
         summary: "What you can compare.",
         keywords: "gpx fit file upload garmin wahoo link number reverse permanent start anywhere",
         body: `
-#### The route
+#### The Route
 
-Paste the link of a RideWithGPS route, or its number. **Recently compared** lists your last five.
+Paste the link of a RideWithGPS route, or its number. **Recently Compared** lists your last five.
 
-#### The ride
+#### The Ride
 
 - **RideWithGPS**: pick one of your own rides. This needs a [connection](#guide/connecting).
 - **GPX or FIT file**: up to 5 files of 15 MB each, 30 MB together. Use several when one ride was recorded in parts.
@@ -69,7 +69,7 @@ A ride may start anywhere on the route and may go in reverse. Your line is turne
       },
       {
         id: "connecting",
-        title: "Connecting and privacy",
+        title: "Connecting and Privacy",
         summary: "What needs your RideWithGPS account, and what is kept.",
         keywords: "sign in login account token store data cookie private oauth",
         body: `
@@ -87,19 +87,19 @@ A public route and a file work without connecting. Connect RideWithGPS to read p
     sections: [
       {
         id: "differences",
-        title: "Reading the differences",
+        title: "Reading the Differences",
         summary: "What the list shows and what each kind means.",
         keywords: "detour spur gap skip control list numbers doubles back coverage",
         body: `
 Each row shows where it is along the route, the nearest control, and how much longer or shorter your line is. Riding away from the route for less than 200 m is not listed.
 
-#### Possible route changes
+#### Possible Route Changes
 
 - **Left the route**: you took another way.
 - **Skipped part of the route**: the route has a piece that you did not ride.
 - **Route doubles back**: the route goes over the same stretch more often than you did. This is often a drawing mistake.
 
-#### Other differences
+#### Other Differences
 
 - **Out and back**: you left the route and came back to the same place.
 - **Stop at a control**: this looks like a normal stop.
@@ -112,26 +112,26 @@ Each row shows where it is along the route, the nearest control, and how much lo
         summary: "Use your line or keep the route, and fine-tune the line.",
         keywords: "use my line keep the route side trip follow roads snap gps noise wobble similarity percent",
         body: `
-**Use my line** puts your line in the copy. **Keep the route** leaves the route as it is. Everything under **Possible route changes** needs a decision. The others stay out of the copy unless you use them.
+**Use my line** puts your line in the copy. **Keep the route** leaves the route as it is. Everything under **Possible Route Changes** needs a decision. The others stay out of the copy unless you use them.
 
 Once you have decided one, **Next to decide** goes to the next one along the route, and at the end back to any you passed over.
 
-#### Side trips
+#### Side Trips
 
 When you left your line and came back to it, such as for a store or after a wrong turn, a tick box offers to leave that out. It is already ticked when you went out and back along the same road, unless that took you to a control. Untick it to keep that part.
 
-#### Follow the roads
+#### Follow the Roads
 
 **Follow the roads on the map** puts your line on the roads instead of on the GPS points. It only does that where one road clearly fits. Where two fit, such as a road and the path beside it, or none does, the line stays on your GPS line and the page says so. Untick it to use the GPS line everywhere. If the map could not be loaded, **Try the road map again** asks for it once more.
 
-#### Changes through the start
+#### Changes Through the Start
 
 A change that runs through the start of a loop has to be made by hand on RideWithGPS.
 `,
       },
       {
         id: "the-map",
-        title: "The map",
+        title: "The Map",
         summary: "Colours, arrows and moving around.",
         keywords: "legend colors colours arrows zoom distance markers resize panel",
         body: `
@@ -143,11 +143,11 @@ A change that runs through the start of a loop has to be made by hand on RideWit
     ],
   },
   {
-    title: "Make the copy",
+    title: "Make the Copy",
     sections: [
       {
         id: "creating",
-        title: "Creating the copy",
+        title: "Creating the Copy",
         summary: "What goes into the new route and who can see it.",
         keywords: "public private visibility name upload cues controls stops points of interest",
         body: `
@@ -157,7 +157,7 @@ A change that runs through the start of a loop has to be made by hand on RideWit
 - the cues that still apply, and new cues for the turns on your line, with road names from the map
 - the controls and other points of interest of the original
 
-#### Who can see it
+#### Who Can See It
 
 A copy is **Public** unless you pick **Private**. RideWithGPS first gives every new route the default of your account, so a private copy can be visible for a few seconds. You can change it later on RideWithGPS.
 
@@ -166,26 +166,26 @@ Making a copy can take up to a minute. If no answer comes, look at your routes o
       },
       {
         id: "railroad-crossings",
-        title: "Railroad crossings",
+        title: "Railroad Crossings",
         summary: "Find tracks across the route and warn riders about them.",
         keywords: "rail train tracks hazard danger caution icon poi point of interest warning diagonal map",
         body: `
-**Find railroad crossings** looks on the map for tracks across the whole line of the copy. It lists the places that miss a warning, and marks them on the map. For a 400 km route it loads about 9 MB.
+**Find railroad crossings**, or **Find** on the page of a copy, looks on the map for tracks across the whole line of the copy. It lists the places that miss a warning, and marks them on the map. For a 400 km route it loads about 9 MB.
 
 Pick a crossing to see it on the map. Tick the ones that should get a warning in the copy. When you change a decision, it looks again and keeps your ticks.
 
-#### Cue or map icon
+#### Cue or Map Icon
 
 RideWithGPS has two kinds of warnings:
 
 - A cue is on the cue sheet, and a GPS device can announce it. It is not an icon on the map of RideWithGPS.
 - A point of interest is the icon on that map.
 
-Tick crossings before you create the copy to add both. Afterwards you can only add or remove the cue here, because RideWithGPS does not let other programs change the map icons of a personal account's route. The new icons are listed under **New map icons**, so you can look at each one.
+Tick crossings before you create the copy to add both. Afterwards you can only add or remove the cue here, because RideWithGPS does not let other programs change the map icons of a personal account's route. The new icons are listed under **New** Map Icons, so you can look at each one.
 
 Within 160 m of a control you only get the cue, so that the icon cannot push the control off the cue sheet.
 
-#### What is left out
+#### What Is Left Out
 
 Bridges and tunnels, and tracks that run along the road. Tracks at less than 45 degrees to the road are called diagonal, because they can catch a wheel. The map can be wrong or out of date, so check each place.
 `,
@@ -193,32 +193,32 @@ Bridges and tunnels, and tracks that run along the road. Tracks at less than 45 
     ],
   },
   {
-    title: "Check the copy",
+    title: "Check the Copy",
     sections: [
       {
         id: "checking",
-        title: "Checking the copy",
+        title: "Checking the Copy",
         summary: "The page that compares the copy with the original.",
         keywords: "what changed diff verify share edited ridewithgps read again",
         body: `
-**What changed** lists each stretch that is not the same as the original. Pick one to see both lines on the map.
+**What Changed** lists each stretch that is not the same as the original. Pick one to see both lines on the map.
 
-Under it are the cues to look at. See [Checking cues](#guide/cues).
+Under it are the cues to look at. See [Checking Cues](#guide/cues).
 
 If you edit the copy on RideWithGPS, press **Edited it there? Read it again** to see it here.
 `,
       },
       {
         id: "cues",
-        title: "Checking cues",
+        title: "Checking Cues",
         summary: "What the lists mean, and how to edit, remove and save.",
         keywords: "check new cues wrong reworded removed keep edit undo save missing controls",
         body: `
-- **Missing controls** are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. Their map icon can only be added on RideWithGPS.
-- **New cues** are not on the original. Check each one. Pick it to edit or remove it.
-- **New map icons** are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
-- **May be wrong now** are old cues right where the route changes. **Keep**, **Edit** or **Remove** each.
-- **Reworded cues** and **Removed cues** are there to look back at.
+- **Missing** Controls are no longer on the cue sheet. If riders need them, [add a cue](#guide/adding-cues) with the symbol Control. Their map icon can only be added on RideWithGPS.
+- **New** Cues are not on the original. Check each one. Pick it to edit or remove it.
+- **New** Map Icons are on the map of RideWithGPS. Pick one to see its place. Change or remove it there.
+- **Check** Cues are old cues right where the route changes, so they may be wrong now. **Keep**, **Edit** or **Remove** each.
+- **Reworded** and **Removed** Cues are there to look back at.
 
 #### Saving
 
@@ -229,7 +229,7 @@ Cues can only be changed here on a copy that routekeeper made.
       },
       {
         id: "controls",
-        title: "Controls on the cue sheet",
+        title: "Controls on the Cue Sheet",
         summary: "What each control needs, and how to add it.",
         keywords: "control controle checkpoint rusa leave depart photo type symbol permanent brevet",
         body: `
@@ -242,33 +242,33 @@ Cues can only be changed here on a copy that routekeeper made.
 - **Add a Control cue** is for a control that is only an icon on the map. The text comes from the icon.
 - **Add how to leave** puts your own words right after the control, such as "Left from store".
 
-A turn or an instruction within 160 m after the control counts as how to leave. The finish does not need one. New cues go to **Your own cues**, and nothing is saved until you save the copy.
+A turn or an instruction within 160 m after the control counts as how to leave. The finish does not need one. A new cue stays in this list, and nothing is saved until you save the copy.
 
 This only looks at whether the cues are there. Check yourself that the text is right, such as the address, what to photograph, and the time limits.
 `,
       },
       {
         id: "adding-cues",
-        title: "Adding a cue",
+        title: "Adding a Cue",
         summary: "Put a cue anywhere on the copy.",
         keywords: "new cue hazard gravel store food control warning click map distance symbol",
         body: `
-1. Press **Add a cue**.
+1. Press **Add** next to **Custom Cues**.
 2. Click the route on the map, or type the distance.
 3. Write the text and pick a symbol, then press **Add**.
 
-If the route comes by that place more than once, the page asks which time you mean. New cues are listed under **Your own cues** until you save them.
+If the route comes by that place more than once, the page asks which time you mean. It stays in that list until you save it.
 
 RideWithGPS keeps a cue on a point of the line. Where those points are far apart, it can land a little before the place you picked.
 `,
       },
       {
         id: "coming-back",
-        title: "Coming back later",
+        title: "Coming Back Later",
         summary: "Open a copy again, here or in another browser.",
         keywords: "bookmark link reopen share already made copy address",
         body: `
-The page of a copy has its own address, so you can bookmark it or send it to someone. You can also open a copy on the start page, under **Already made a copy?**
+The page of a copy has its own address, so you can bookmark it or send it to someone. You can also open a copy on the start page, under **Already Made a Copy?**
 
 Nothing about the copy is stored. The page reads both routes from RideWithGPS each time, so it shows them as they are now. Cue changes that you did not save are only in the browser where you made them.
 
@@ -278,11 +278,11 @@ A comparison stays on the page with everything you decided, until you make anoth
     ],
   },
   {
-    title: "Good to know",
+    title: "Good to Know",
     sections: [
       {
         id: "accuracy",
-        title: "How exact it is",
+        title: "How Exact It Is",
         summary: "Where distances, road names and crossings come from.",
         keywords: "openstreetmap accuracy distance difference road names wrong missing",
         body: `
@@ -307,7 +307,7 @@ A comparison that takes longer than 2 minutes is stopped.
       },
       {
         id: "problems",
-        title: "When something goes wrong",
+        title: "When Something Goes Wrong",
         summary: "What to do about the most common problems.",
         keywords: "error help not found refused expired failed private 404 crossings missing",
         body: `

@@ -21,7 +21,9 @@ export interface CheckItem {
 }
 
 export interface CheckList {
-  title: string;
+  /** What is the matter with them, before the title. */
+  tag: "Missing" | "New" | "Check" | "Reworded" | "Removed";
+  title: "Controls" | "Cues" | "Map Icons";
   hint: string;
   /** Something to look at, so it starts open. */
   open: boolean;
@@ -87,15 +89,17 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
   const pick = c.editable ? " Pick a cue to edit or remove it." : "";
   const lists: CheckList[] = [
     {
-      title: "Missing controls",
-      hint: `They are no longer on the cue sheet. If riders need them, ${c.editable ? "use Add a cue, with the symbol Control. Their map icon can only be added" : "add them"} on RideWithGPS.`,
+      tag: "Missing",
+      title: "Controls",
+      hint: `They are no longer on the cue sheet. If riders need them, ${c.editable ? "add them under Custom Cues, with the symbol Control. Their map icon can only be added" : "add them"} on RideWithGPS.`,
       open: true,
       decide: false,
       items: c.lost_controls.map(({ text, lat, lon }): CheckItem => ({ key: `control|${text}`, text, at: [lat, lon] })),
     },
-    { title: "New cues", hint: `${namesHint(c.new_cues)}${pick}`.trim(), open: true, decide: false, items: notes("new", c.new_cues, units, c.editable, hints) },
+    { tag: "New", title: "Cues", hint: `${namesHint(c.new_cues)}${pick}`.trim(), open: true, decide: false, items: notes("new", c.new_cues, units, c.editable, hints) },
     {
-      title: "New map icons",
+      tag: "New",
+      title: "Map Icons",
       hint: "They are on the map of RideWithGPS. To remove or change one, edit the route there.",
       open: true,
       decide: false,
@@ -108,15 +112,17 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
       })),
     },
     {
-      title: "May be wrong now",
-      hint: "These are still in your copy. The route changes here, so check that they still fit.",
+      tag: "Check",
+      title: "Cues",
+      hint: "The route changes right by these, so they may be wrong now. They are still in your copy.",
       open: true,
       decide: c.editable,
       items: notes("check", c.check_cues, units, c.editable),
     },
-    { title: "Reworded cues", hint: "They are not the same as on the original." + pick, open: false, decide: false, items: notes("edited", c.edited_cues, units, c.editable) },
+    { tag: "Reworded", title: "Cues", hint: "They are not the same as on the original." + pick, open: false, decide: false, items: notes("edited", c.edited_cues, units, c.editable) },
     {
-      title: "Removed cues",
+      tag: "Removed",
+      title: "Cues",
       hint: "They are not on the copy. Distances are on the original route.",
       open: false,
       decide: false,
@@ -128,7 +134,7 @@ export function checkLists(c: Changes, units: Units, hints?: Readonly<Record<num
 
 /** The new warnings, to mark on the map. A cue and an icon at one place are one mark, and the cue can be edited. */
 export function newWarnings(lists: CheckList[]): CheckItem[] {
-  const of = (title: string) => lists.find((l) => l.title === title)?.items.filter((i) => i.type === "Danger") ?? [];
-  const cues = of("New cues");
-  return [...cues, ...of("New map icons").filter((i) => !cues.some((c) => metresBetween(c.at, i.at) < 30))];
+  const of = (title: CheckList["title"]) => lists.find((l) => l.tag === "New" && l.title === title)?.items.filter((i) => i.type === "Danger") ?? [];
+  const cues = of("Cues");
+  return [...cues, ...of("Map Icons").filter((i) => !cues.some((c) => metresBetween(c.at, i.at) < 30))];
 }

@@ -54,10 +54,10 @@ describe("the guide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guide" }));
     expect([title(), window.location.hash]).toEqual(["Overview", "#guide"]);
     const steps = window.history.length;
-    fireEvent.click(within(guide()!.querySelector("nav")!).getByRole("button", { name: "Railroad crossings" }));
-    expect([title(), window.location.hash]).toEqual(["Railroad crossings", "#guide/railroad-crossings"]);
-    fireEvent.click(button("Previous: Creating the copy"));
-    expect(title()).toBe("Creating the copy");
+    fireEvent.click(within(guide()!.querySelector("nav")!).getByRole("button", { name: "Railroad Crossings" }));
+    expect([title(), window.location.hash]).toEqual(["Railroad Crossings", "#guide/railroad-crossings"]);
+    fireEvent.click(button("Previous: Creating the Copy"));
+    expect(title()).toBe("Creating the Copy");
     expect(window.history.length).toBe(steps); // Back closes it
     fireEvent.click(button("Close"));
     await waitFor(() => expect(guide()).toBeNull());
@@ -67,10 +67,10 @@ describe("the guide", () => {
   it("opens at the section in the address, and follows its links", () => {
     window.history.replaceState(null, "", "/#guide/checking");
     render(<App />);
-    expect(title()).toBe("Checking the copy");
-    fireEvent.click(within(guide()!).getByRole("link", { name: "Checking cues" }));
-    expect([title(), window.location.hash]).toEqual(["Checking cues", "#guide/cues"]);
-    fireEvent.click(within(guide()!.querySelector("nav")!).getByRole("button", { name: "Controls on the cue sheet" }));
+    expect(title()).toBe("Checking the Copy");
+    fireEvent.click(within(guide()!).getByRole("link", { name: "Checking Cues" }));
+    expect([title(), window.location.hash]).toEqual(["Checking Cues", "#guide/cues"]);
+    fireEvent.click(within(guide()!.querySelector("nav")!).getByRole("button", { name: "Controls on the Cue Sheet" }));
     const rusa = within(guide()!).getByRole("link", { name: "RUSA's rules for permanents" });
     expect([rusa.getAttribute("href"), rusa.getAttribute("target")]).toEqual([expect.stringMatching(/^https:\/\/rusa\.org\/node\/549#/), "_blank"]);
     expect(guideIn("#guide/nope")).toEqual({ open: true, section: null });
@@ -86,7 +86,7 @@ describe("the guide", () => {
     find("zzz");
     expect(screen.getByText(/Nothing found/)).toBeTruthy();
     find("train");
-    fireEvent.click(within(guide()!.querySelector(".rk-guide__page")!).getByRole("button", { name: /^Railroad crossings/ }));
+    fireEvent.click(within(guide()!.querySelector(".rk-guide__page")!).getByRole("button", { name: /^Railroad Crossings/ }));
     expect(title()).toBe(sectionOf("railroad-crossings")!.title);
     expect(screen.getByLabelText<HTMLInputElement>("Search the guide").value).toBe("");
   });

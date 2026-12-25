@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CheckItem, CheckList } from "../lib/checks";
 import type { CueDraft, CueDrafts } from "../lib/cueDrafts";
 import { CueForm, CueSymbol } from "./CueForm";
+import { Progress } from "./parts";
 
 interface Props {
   list: CheckList;
@@ -16,15 +17,15 @@ interface Props {
 
 /** One list of cues, as a card that folds. Each row goes to its place on the map. */
 export function CueCard({ list, shown, drafts, locked, onShow, onDraft }: Props) {
-  const { title, hint, open, decide, items } = list;
+  const { tag, title, hint, open, decide, items } = list;
   const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
   const edit = (id: string, on: boolean) => setEditing((now) => new Set(on ? [...now, id] : [...now].filter((x) => x !== id)));
   const done = items.filter(({ cue }) => cue && drafts[cue.id] && !editing.has(cue.id)).length;
   return (
     <details className="rk-checklist" open={open}>
       <summary>
-        <h3>{title}</h3>
-        <span className="rk-checklist__count">{decide && done ? `${done} of ${items.length} decided` : items.length}</span>
+        <h3><span className="rk-tag" data-tag={tag}>{tag}</span> {title}</h3>
+        {decide && done ? <Progress done={done} of={items.length} what="decided" /> : <span className="rk-checklist__count">{items.length}</span>}
       </summary>
       <p className="rk-dim">{hint}</p>
       <ul>

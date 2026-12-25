@@ -51,11 +51,11 @@ describe("the changes in a copy", () => {
     expect(screen.getByRole("link", { name: "Lakes Loop" }).getAttribute("href")).toBe("https://ridewithgps.com/routes/123");
     expect(screen.getByRole("link", { name: "Open it on RideWithGPS" }).getAttribute("href")).toBe("https://ridewithgps.com/routes/777");
     expect(button(/^1 138.0 to 141.0 km 2.0 km after Woodstock \+1.6 km/)).toBeTruthy();
-    expect(rows("New cues")).toEqual(["3.1 km4 turns close together", "11.0 kmLeft", "12.0 kmRight onto Oak St"]);
-    expect(within(card("New cues")).getByText(/^2 still need a road name\. Names that were filled in/)).toBeTruthy();
-    expect(rows("Reworded cues")).toEqual(["20.0 kmRight onto Main St was: Main St"]);
-    expect([card("Missing controls").open, card("New cues").open, card("Removed cues").open]).toEqual([true, true, false]);
-    expect(screen.queryByText("May be wrong now")).toBeNull();
+    expect(rows("New Cues")).toEqual(["3.1 km4 turns close together", "11.0 kmLeft", "12.0 kmRight onto Oak St"]);
+    expect(within(card("New Cues")).getByText(/^2 still need a road name\. Names that were filled in/)).toBeTruthy();
+    expect(rows("Reworded Cues")).toEqual(["20.0 kmRight onto Main St was: Main St"]);
+    expect([card("Missing Controls").open, card("New Cues").open, card("Removed Cues").open]).toEqual([true, true, false]);
+    expect(screen.queryByRole("heading", { name: "Check Cues" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Back to the comparison" })).toBeNull();
   });
 
@@ -64,13 +64,13 @@ describe("the changes in a copy", () => {
     const icon = { text: "Railroad tracks", type: "caution", lat: 42.5, lon: -88.5, at_m: 5000 };
     answers["/api/changes/777"] = answer({ new_cues: [...changes.new_cues, rails], new_icons: [icon, { ...icon, lat: 42.6, at_m: 9000 }] });
     await open();
-    expect(rows("New map icons")).toEqual(["5.0 kmRailroad tracks", "9.0 kmRailroad tracks"]);
+    expect(rows("New Map Icons")).toEqual(["5.0 kmRailroad tracks", "9.0 kmRailroad tracks"]);
     await waitFor(() => expect(shown()).toBeTruthy());
     const places = shown().places!;
     expect(places.map((p) => p.label)).toEqual(["New warning, 5.0 km Railroad tracks", "New warning, 9.0 km Railroad tracks"]);
     act(() => shown().onPick(places[0].key));
-    expect(within(card("New cues")).getByRole("button", { name: /^5.0 km/ }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(card("New map icons")).getByRole("button", { name: /^9.0 km/ }));
+    expect(within(card("New Cues")).getByRole("button", { name: /^5.0 km/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(card("New Map Icons")).getByRole("button", { name: /^9.0 km/ }));
     expect(shown().spot).toEqual([42.6, -88.5]);
   });
 
@@ -94,7 +94,7 @@ describe("the changes in a copy", () => {
     answers["/api/changes/777"] = answer({ no_cues: true, sections: [], visibility: null });
     await open();
     expect(screen.getByRole("alert").textContent).toContain("no cue sheet");
-    expect(screen.queryByText("New cues")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "New Cues" })).toBeNull();
     expect(screen.queryByText("Private")).toBeNull();
     expect(screen.getByText("The line is the same as the original.")).toBeTruthy();
   });
@@ -112,7 +112,7 @@ describe("changing cues", () => {
     await open();
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
     fireEvent.click(button("Keep: 41.0 km Casey's on right"));
-    expect(within(card("May be wrong now")).getByText("1 of 2 decided")).toBeTruthy();
+    expect(card("Check Cues").querySelector(".rk-checklist__count")!.textContent).toBe("1 of 2 decided");
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // keeping changes nothing
 
     fireEvent.click(button("Edit: 40.0 km Turn right onto Burma Rd"));
@@ -120,7 +120,7 @@ describe("changing cues", () => {
     change("Text", "  Continue   on Burma Rd ");
     change("Symbol", "Straight");
     fireEvent.click(button("Done"));
-    expect(rows("May be wrong now")[0]).toBe("40.0 kmContinue on Burma Rd was: Turn right onto Burma Rd Edited, not saved yet");
+    expect(rows("Check Cues")[0]).toBe("40.0 kmContinue on Burma Rd was: Turn right onto Burma Rd Edited, not saved yet");
     fireEvent.click(button(/^12.0 km/));
     fireEvent.click(button("Remove: 12.0 km Right onto Oak St"));
     expect(posts()).toEqual([]);
@@ -132,7 +132,7 @@ describe("changing cues", () => {
       copy: "777", original: "", attempt: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
       cues: [{ id: "Right-40000", action: "edit", text: "Continue on Burma Rd", type: "Straight" }, { id: "Right-12000", action: "remove" }],
     }]);
-    expect(rows("New cues")).toHaveLength(2);
+    expect(rows("New Cues")).toHaveLength(2);
     expect(stored()).toEqual([["777", { "Food-41000": { do: "keep" } }]]);
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   });
@@ -195,15 +195,15 @@ describe("changing cues", () => {
 
   it("edits and removes new cues, which have no checkbox", async () => {
     localStorage.setItem("routekeeper.cues", JSON.stringify([["777", { "Right-12000": { do: "keep" } }]])); // a tick of before
-    const count = () => card("New cues").querySelector(".rk-checklist__count")!.textContent;
+    const count = () => card("New Cues").querySelector(".rk-checklist__count")!.textContent;
     await open();
-    expect(within(card("New cues")).queryByRole("checkbox")).toBeNull();
+    expect(within(card("New Cues")).queryByRole("checkbox")).toBeNull();
     expect(count()).toBe("3");
     fireEvent.click(button(/^11.0 km/));
     fireEvent.click(button("Edit: 11.0 km Left"));
     change("Text", "Left onto Elm St");
     fireEvent.keyDown(screen.getByLabelText("Text"), { key: "Enter" });
-    expect([count(), rows("New cues")[1]]).toEqual(["3", "11.0 kmLeft onto Elm St was: Left Edited, not saved yet"]);
+    expect([count(), rows("New Cues")[1]]).toEqual(["3", "11.0 kmLeft onto Elm St was: Left Edited, not saved yet"]);
     fireEvent.click(button(/^3.1 km/));
     fireEvent.click(button(/^Remove: 3.1 km/));
     expect(button("Save 2 cue changes to the copy")).toBeTruthy();
@@ -211,13 +211,13 @@ describe("changing cues", () => {
     fireEvent.click(button("Edit: 12.0 km Right onto Oak St"));
     change("Text", "Something else");
     fireEvent.click(button("Cancel"));
-    expect(rows("New cues")[2]).toBe("12.0 kmRight onto Oak St");
+    expect(rows("New Cues")[2]).toBe("12.0 kmRight onto Oak St");
   });
 
   it("starts with the name from the map", async () => {
     lookup.roadAfterTurn.mockResolvedValue("Orth Road");
     await open();
-    await within(card("New cues")).findAllByText("The map says Orth Road");
+    await within(card("New Cues")).findAllByText("The map says Orth Road");
     fireEvent.click(button(/^11.0 km/));
     fireEvent.click(button("Edit: 11.0 km Left"));
     expect(screen.getByLabelText<HTMLInputElement>("Text").value).toBe("Turn left onto Orth Road");
@@ -228,7 +228,7 @@ describe("changing cues", () => {
     await open();
     fireEvent.click(button(/^40.0 km/));
     expect(screen.queryByRole("button", { name: /^(Keep|Edit|Remove): / })).toBeNull();
-    expect(screen.queryByText("Add cues")).toBeNull();
+    expect(screen.queryByText("Add Cues")).toBeNull();
     expect(screen.getByText(/only be edited here on a copy that routekeeper made/)).toBeTruthy();
   });
 });
@@ -236,7 +236,8 @@ describe("changing cues", () => {
 describe("adding cues", () => {
   const withCue = { ...changes, cues: [cue("RR tracks", "Danger", 49_900)] };
   const posts = () => calls.filter((c) => c.path === "/api/cues").map((c) => JSON.parse(String(c.init!.body)) as CuesRequest);
-  const own = () => screen.getByRole("heading", { name: "Your own cues" }).closest<HTMLElement>(".rk-checklist")!;
+  const part = (name: string) => screen.getByRole<HTMLElement>("region", { name });
+  const own = () => part("Custom Cues");
   const where = () => screen.getByLabelText<HTMLInputElement>("Where (km)");
   const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const onLine = (k: number) => comparison.route.track[k];
@@ -255,7 +256,8 @@ describe("adding cues", () => {
     fireEvent.click(button(/^20.0 km Railroad tracks/));
     expect(shown().spot).toEqual([42.1, -88.1]);
     fireEvent.click(button("Add: 20.0 km Railroad tracks"));
-    expect(within(own()).getByText("New, not saved yet")).toBeTruthy();
+    expect(within(part("Railroad Crossings")).getByText("New, not saved yet")).toBeTruthy(); // it stays where it was
+    expect(within(own()).queryAllByRole("listitem")).toEqual([]);
     expect(screen.queryByRole("button", { name: "Add: 20.0 km Railroad tracks" })).toBeNull();
     fireEvent.click(button("Edit: 20.0 km Railroad tracks"));
     type("Text", "Rough railroad tracks");
@@ -270,17 +272,17 @@ describe("adding cues", () => {
     fireEvent.click(button("Save 1 cue change to the copy"));
     await screen.findByText("1 change saved to the copy.");
     expect(posts()[0].cues).toEqual([{ action: "add", at_m: 20_000, lat: 42.1, lon: -88.1, text: "Rough railroad tracks", type: "Danger" }]);
-    expect(rows("New cues")).toEqual(["20.0 kmRough railroad tracks"]);
-    expect(within(own()).queryAllByRole("listitem")).toEqual([]);
+    expect(rows("New Cues")).toEqual(["20.0 kmRough railroad tracks"]);
+    expect(within(part("Railroad Crossings")).getAllByRole("listitem")).toHaveLength(1); // the one that is still offered
   });
 
   it("keeps the focus where the work is, when a button goes away", async () => {
     await open();
     fireEvent.click(button("Find railroad crossings"));
     fireEvent.click(await screen.findByRole("button", { name: "Add: 20.0 km Railroad tracks" }));
-    expect(document.activeElement?.textContent).toBe("Railroad crossings");
+    expect(document.activeElement?.textContent).toBe("Railroad Crossings");
     fireEvent.click(button("Remove: 20.0 km Railroad tracks"));
-    expect(document.activeElement?.textContent).toBe("Your own cues");
+    expect(document.activeElement?.textContent).toBe("Railroad Crossings");
     fireEvent.click(button(/^11.0 km/));
     fireEvent.click(button("Remove: 11.0 km Left"));
     expect(document.activeElement?.textContent).toMatch(/^11.0 km/);
@@ -380,13 +382,14 @@ describe("adding cues", () => {
     answers["/api/changes/777"] = () => json({ ...withCue, cues: [...withCue.cues, saved], new_cues: [saved] });
     fireEvent.click(button("Save 1 cue change to the copy"));
     await screen.findByText(/may or may not be saved/);
-    await waitFor(() => expect(rows("New cues")).toEqual(["42.5 kmGravel"]));
+    await waitFor(() => expect(rows("New Cues")).toEqual(["42.5 kmGravel"]));
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 });
 
 describe("the controls on the cue sheet", () => {
-  const block = () => screen.getByRole("heading", { name: "Controls" }).closest<HTMLElement>(".rk-checklist")!;
+  const block = () => screen.getByRole<HTMLElement>("region", { name: "Controls" });
+  const count = () => block().querySelector(".rk-checklist__count")!.textContent;
   const posts = () => calls.filter((c) => c.path === "/api/cues").map((c) => JSON.parse(String(c.init!.body)) as CuesRequest);
   const spot = (m: number) => ({ at_m: m, lat: 42.5, lon: -88.5 });
   const note: CueNote = { id: "c3", text: "Control 3: photo of the bridge", type: "Generic", ...spot(106_000) };
@@ -406,7 +409,7 @@ describe("the controls on the cue sheet", () => {
     fireEvent.click(button("Save 1 cue change to the copy"));
     await screen.findByText("1 change saved to the copy.");
     expect(posts()[0].cues).toEqual([{ id: "c3", action: "edit", text: note.text, type: "Control" }]);
-    expect(within(block()).getByText("The control has a Control cue, and a cue for how to leave where one is needed.")).toBeTruthy();
+    expect([count(), within(block()).queryAllByRole("listitem")]).toEqual(["1 of 1 have the cues they need ✓", []]);
   });
 
   it("adds how to leave, right after the control", async () => {
@@ -415,13 +418,24 @@ describe("the controls on the cue sheet", () => {
     fireEvent.click(within(block()).getByRole("button", { name: "Add how to leave: 106.0 km Control 3" }));
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Left from store" } });
     fireEvent.click(button("Add"));
-    expect(within(block()).queryAllByRole("listitem")).toEqual([]);
+    expect(within(block()).queryByText("No cue says how to leave it.")).toBeNull();
     expect(within(block()).getByText("Nothing is missing any more once you save the copy.")).toBeTruthy();
-    const own = screen.getByRole("heading", { name: "Your own cues" }).closest<HTMLElement>(".rk-checklist")!;
-    expect(within(own).getByText("Left from store")).toBeTruthy();
-    fireEvent.click(within(own).getByRole("button", { name: /^Remove: / }));
+    expect(within(block()).getByText("Left from store")).toBeTruthy();
+    fireEvent.click(within(block()).getByRole("button", { name: /^Remove: / }));
     expect(within(block()).getByText("No cue says how to leave it.")).toBeTruthy();
   });
+});
+
+it("adds every crossing at once, and marks the cues that are all decided", async () => {
+  lookup.crossingsOn.mockReset().mockResolvedValue([20_000, 90_000].map((at_m) => ({ at_m, at: [42.1, -88.1], diagonal: false })));
+  answers["/api/changes/777"] = answer({ check_cues: [cue("Turn right onto Burma Rd", "Right", 40_000)] });
+  await open();
+  fireEvent.click(button("Keep: 40.0 km Turn right onto Burma Rd"));
+  expect(card("Check Cues").querySelector(".rk-checklist__count")!.textContent).toBe("1 of 1 decided ✓");
+  fireEvent.click(button("Find railroad crossings"));
+  fireEvent.click(await screen.findByRole("button", { name: "Add all 2 crossings" }));
+  expect(button("Save 2 cue changes to the copy")).toBeTruthy();
+  expect(screen.getByText("All 2 crossings on the map have a cue.")).toBeTruthy();
 });
 
 describe("when they cannot be shown", () => {
@@ -474,7 +488,7 @@ describe("from the start screen", () => {
     await screen.findByText("Private");
     window.history.replaceState(null, "", "/");
     fireEvent.popState(window);
-    expect(screen.getByRole("heading", { level: 1, name: "Compare a route with your ride" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Compare a Route With Your Ride" })).toBeTruthy();
   });
 });
 

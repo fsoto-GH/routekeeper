@@ -108,7 +108,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, faile
             <p role="alert" className="rk-alert">RideWithGPS may not have taken all cues of this copy. Compare its cue sheet with the original, or make another copy.</p>
           )}
           <section aria-labelledby="sections-title">
-            <div className="rk-titled"><h2 id="sections-title">What changed</h2><HelpLink to="checking" /></div>
+            <div className="rk-titled"><h2 id="sections-title">What Changed</h2><HelpLink to="checking" /></div>
             {sections.length === 0 && <p className="rk-dim">The line is the same as the original.</p>}
             <ul className="rk-items">
               {sections.map((s) => (
@@ -118,10 +118,10 @@ export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, faile
           </section>
           {cueLists.length > 0 && (
             <section aria-labelledby="checks-title">
-              <div className="rk-titled"><h2 id="checks-title">{cueLists.some((l) => l.open) ? "Check before you share it" : "Cues"}</h2><HelpLink to="cues" /></div>
+              <div className="rk-titled"><h2 id="checks-title">{cueLists.some((l) => l.open) ? "Review Before Sharing" : "Cues"}</h2><HelpLink to="cues" /></div>
               {cueLists.map((list) => (
                 <CueCard
-                  key={list.title}
+                  key={`${list.tag} ${list.title}`}
                   list={list}
                   shown={item?.key ?? null}
                   drafts={edits.drafts}
@@ -135,7 +135,7 @@ export function ChangesView({ copyRef, changes, onChanges, made, cuesLost, faile
           )}
           {changes.editable && !changes.no_cues && (
             <section aria-labelledby="add-title">
-              <div className="rk-titled"><h2 id="add-title">Add cues</h2><HelpLink to="adding-cues" /></div>
+              <div className="rk-titled"><h2 id="add-title">Add Cues</h2><HelpLink to="adding-cues" /></div>
               <AddCues
                 copy={copy}
                 cues={changes.cues}

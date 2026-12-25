@@ -25,6 +25,8 @@ export const covers = (cue: { text: string; type: string; at_m: number }, at_m: 
 };
 
 const idAt = (at_m: number) => `rail-${Math.round(at_m)}`;
+/** Whether an added cue came from the list of crossings. */
+export const isRail = (draftId: string) => draftId.startsWith("rail-");
 
 /** The crossings that no cue warns about, neither on the copy nor among the ones to be added. */
 export function missingCrossings(crossings: Crossing[], cues: CueNote[], drafts: CueDrafts): RailCue[] {
@@ -43,8 +45,9 @@ export function missingCrossings(crossings: Crossing[], cues: CueNote[], drafts:
 
 const MB_PER_M = 9 / 400_000; // measured on a 400 km route
 
+export const loadText = (length_m: number) => `Loads about ${Math.ceil(length_m * MB_PER_M)} MB of the map.`;
 export const findText = (length_m: number) =>
-  `Finds where the map has tracks across the route, and lists the places without a warning. This loads about ${Math.ceil(length_m * MB_PER_M)} MB.`;
+  `Finds where the map has tracks across the route, and lists the places without a warning. ${loadText(length_m)}`;
 
 /** When there is nothing left to add. */
 export function nothingText(all: number, have: string): string {
