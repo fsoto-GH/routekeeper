@@ -2,6 +2,7 @@ services:
   - type: web
     name: routekeeper
     runtime: docker
+    plan: free                 # sleeps when idle; 0.5c-512mb ($7 a month) stays on and is faster
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
