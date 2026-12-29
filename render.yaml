@@ -2,7 +2,7 @@ services:
   - type: web
     name: routekeeper
     runtime: docker
-    plan: free                 # sleeps when idle; 0.5c-512mb ($7 a month) stays on and is faster
+    plan: 0.5c-512mb           # $7 a month; the free one sleeps, and is too slow for rides of several days
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
@@ -13,6 +13,8 @@ services:
         sync: false
       - key: CLIENT_IP_HEADER  # check on the first deploy that Render sends it and visitors cannot
         value: cf-connecting-ip
+      - key: COMPARE_AT_ONCE   # two long rides together do not fit in 512 MB
+        value: "1"
       - key: SESSION_SECRET
         generateValue: true
       - key: RWGPS_CLIENT_ID

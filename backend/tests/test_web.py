@@ -404,3 +404,8 @@ def test_both_limits_say_what_they_found(monkeypatch):
     with pytest.raises(TooManyPoints, match="^that ride has too many points to compare$") as e:
         work.crunch(route, "1", [], route, None, 500)
     assert e.value.found.endswith(" points after cleaning, limit 10")
+
+
+@pytest.mark.parametrize("value, at_once", [(None, 2), ("", 2), ("1", 1), (" 3 ", 3), ("0", 1), ("two", 2), ("-1", 2)])
+def test_how_many_comparisons_run_at_once(value, at_once):
+    assert Settings.from_env({} if value is None else {"COMPARE_AT_ONCE": value}).compare_at_once == at_once

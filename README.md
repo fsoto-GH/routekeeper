@@ -38,7 +38,7 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 - There are no routekeeper accounts, and the server stores nothing about a visitor, route or ride. The browser remembers the units, the last five routes compared and the last five copies looked at (number, name and length), and cue changes that were not saved yet, for the last ten copies.
 - Anyone can compare a public route with an uploaded file. Private routes and RideWithGPS rides need the visitor to connect RideWithGPS.
 - The RideWithGPS token stays in the visitor's browser, in an encrypted cookie that page scripts cannot read. Disconnecting also revokes it.
-- Each address gets 10 comparisons per 10 minutes and 60 other requests per minute. The server runs 2 comparisons at a time, with up to 4 waiting.
+- Each address gets 10 comparisons per 10 minutes and 60 other requests per minute. The server runs 2 comparisons at a time (`COMPARE_AT_ONCE`), with up to 4 waiting. One can need 300 MB for a ride of several days, so on Render's 512 MB it is 1.
 - Each comparison runs in its own process. It is stopped after 2 minutes, or when the visitor leaves.
 - Each address can make 10 copies per hour.
 - Uploads are limited to 5 files, 15 MB each and 30 MB together.

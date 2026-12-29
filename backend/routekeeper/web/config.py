@@ -11,6 +11,12 @@ def _flag(value: Optional[str]) -> bool:
     return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def _count(value: Optional[str], default: int) -> int:
+    """A whole number of at least 1. A typo must not keep the server from starting."""
+    text = str(value or "").strip()
+    return max(1, int(text)) if text.isdecimal() else default
+
+
 @dataclass(frozen=True)
 class Settings:
     client_id: str = ""
@@ -30,7 +36,7 @@ class Settings:
     max_files: int = 5
     max_points: int = 500_000  # one every second for almost six days
     compare_seconds: float = 120
-    compare_at_once: int = 2
+    compare_at_once: int = 2       # each can need 300 MB for a ride of several days
     compare_waiting: int = 4
 
     @property
@@ -55,6 +61,7 @@ class Settings:
             client_ip_header=env.get("CLIENT_IP_HEADER", ""), static_dir=static if static.is_dir() else None,
             local=_flag(env.get("ROUTEKEEPER_LOCAL")),
             api_key=env.get("RWGPS_API_KEY", ""), auth_token=env.get("RWGPS_AUTH_TOKEN", ""),
+            compare_at_once=_count(env.get("COMPARE_AT_ONCE"), cls.compare_at_once),
         )
         if s.local and s.secure_cookies:
             # The personal token would let every visitor read that person's private routes and rides.
