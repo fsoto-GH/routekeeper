@@ -19,13 +19,12 @@ from xml.etree import ElementTree
 
 import numpy as np
 
-from .core import EARTH_R, Fix, InputError
+from .core import EARTH_R, Fix, InputError, TooManyPoints
 from .fit import Unusual, read_points
 
 SEMICIRCLE_TO_DEG = 180.0 / 2**31
 FIT_EPOCH = datetime(1989, 12, 31, tzinfo=timezone.utc)
 FIT_CLOCK_SET = 0x10000000  # smaller times count from when the device was switched on
-TOO_MANY = "that ride has too many points to compare"
 
 
 @dataclass
@@ -114,7 +113,7 @@ class _GpxReader:
         elif name in ("trkpt", "rtept") and self._at is not None:
             self._count += 1
             if self._max and self._count > self._max:
-                raise InputError(TOO_MANY)
+                raise TooManyPoints()
             if self._into:
                 self._into[-1].append(Fix(*self._at, self._time, self._ele))
             self._at = None
@@ -149,7 +148,7 @@ def _parse_plain_fit(data: bytes, max_points: Optional[int]) -> list[list[Fix]]:
             continue
         count += 1
         if max_points and count > max_points:
-            raise InputError(TOO_MANY)
+            raise TooManyPoints()
         when = FIT_EPOCH + timedelta(seconds=p.time) if p.time is not None and p.time >= FIT_CLOCK_SET else None
         segments[-1].append(Fix(p.lat * SEMICIRCLE_TO_DEG, p.lon * SEMICIRCLE_TO_DEG, when,
                                 None if p.altitude is None else p.altitude / 5 - 500))
@@ -181,7 +180,7 @@ def _parse_any_fit(data: bytes, max_points: Optional[int]) -> list[list[Fix]]:
                     continue
                 count += 1
                 if max_points and count > max_points:
-                    raise InputError(TOO_MANY)
+                    raise TooManyPoints()
                 when = frame.get_value("timestamp", fallback=None)
                 ele = frame.get_value("enhanced_altitude", fallback=None)
                 if ele is None:

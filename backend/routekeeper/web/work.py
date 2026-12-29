@@ -10,8 +10,8 @@ from datetime import date, timedelta
 from typing import Optional
 
 from ..compare import compare_ride
-from ..geo.clean import TOO_MANY, clean_ride, parse_file
-from ..geo.core import Fix, InputError
+from ..geo.clean import clean_ride, parse_file
+from ..geo.core import Fix, InputError, TooManyPoints
 from ..rwgps import trip_fixes
 from .present import comparison
 
@@ -58,12 +58,14 @@ def crunch(route: dict, route_id: str, files: list[tuple[str, bytes]], trip: Opt
     parsed: list[list[list[Fix]]] = []
     if trip is not None:
         if len(trip.get("track_points") or []) > max_points:
-            raise InputError(TOO_MANY)
+            raise TooManyPoints(f"{len(trip['track_points']):,} points, limit {max_points:,}")
         parsed.append(trip_fixes(trip))
     left = max_points
     for filename, data in files:
         try:
             parsed.append(parse_file(data, filename, left))
+        except TooManyPoints:
+            raise TooManyPoints(f"more than {max_points:,} points")  # it stops reading there
         except InputError:
             raise
         except Exception as e:  # any parser failure means a broken file
@@ -80,8 +82,9 @@ def crunch(route: dict, route_id: str, files: list[tuple[str, bytes]], trip: Opt
         day = _local_date(min(timed, key=lambda f: f.time)) if timed else None
 
     ride = clean_ride(parsed)
+    del parsed, fixes  # hundreds of megabytes for a ride of several days, and matching needs some too
     if ride.n_points > MAX_CLEAN_POINTS:
-        raise InputError(TOO_MANY)
+        raise TooManyPoints(f"{ride.n_points:,} points after cleaning, limit {MAX_CLEAN_POINTS:,}")
     result = compare_ride(route, ride)
     if result.coverage_pct < 0.5:
         raise InputError("that ride does not follow this route anywhere. Check that they belong together")

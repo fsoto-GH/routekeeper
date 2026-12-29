@@ -19,6 +19,18 @@ class InputError(ValueError):
     """A problem with a route or ride, in words meant for the user."""
 
 
+class TooManyPoints(InputError):
+    """The visitor gets one sentence. `found` is for the server log, written in web/app.py: a comparison runs
+    in another process, and what that one prints or logs is thrown away."""
+
+    def __init__(self, found: str = ""):
+        super().__init__(found)
+        self.found = found
+
+    def __str__(self) -> str:
+        return "that ride has too many points to compare"
+
+
 @dataclass(frozen=True)
 class Fix:
     """One GPS fix from a rider's file."""

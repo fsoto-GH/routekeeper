@@ -318,6 +318,7 @@ A comparison stays on the page with everything you decided, until you make anoth
 - 10 copies in an hour
 - 60 times saving cues in an hour
 - 5 files for a ride, 15 MB each and 30 MB together
+- 500,000 GPS points for a ride: one every second for almost six days
 
 A comparison that takes longer than 2 minutes is stopped.
 `,

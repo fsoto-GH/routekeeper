@@ -31,7 +31,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..compare import id_from
-from ..geo.core import InputError
+from ..geo.core import InputError, TooManyPoints
 from ..rwgps import BASE, RwgpsClient, RwgpsError
 from .changes import changes, original_of
 from .config import Settings
@@ -462,6 +462,9 @@ def create_app(settings: Optional[Settings] = None, transport: Optional[httpx.Ba
                 return JSONResponse(done) if done is not None else Response(status_code=499)
             except RwgpsError as e:
                 raise refused(e, session, request)
+            except TooManyPoints as e:
+                log.warning("Ride refused: %s", e.found)
+                raise HTTPException(422, _sentence(str(e)))
             except InputError as e:
                 raise HTTPException(422, _sentence(str(e)))
             except TimeoutError:

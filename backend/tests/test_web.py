@@ -383,3 +383,24 @@ def test_who_leaves_the_queue_makes_room():
             held.set()
         assert first == [200] and third == [200]
     anyio.run(play)
+
+
+def test_the_log_says_why_a_ride_has_too_many_points(caplog):
+    c, _ = site(max_points=100)
+    r = compare(c)
+    assert r.status_code == 422 and r.json()["detail"] == "That ride has too many points to compare."
+    assert [x.getMessage() for x in caplog.records if x.name == "routekeeper"] == ["Ride refused: more than 100 points"]
+
+
+def test_both_limits_say_what_they_found(monkeypatch):
+    from routekeeper.geo.core import TooManyPoints
+    from routekeeper.web import work
+    points = [{"x": -87.7 + i / 1000, "y": 41.9, "t": 1_780_000_000 + 60 * i} for i in range(50)]
+    route = {"track_points": points}
+    with pytest.raises(TooManyPoints) as e:
+        work.crunch(route, "1", [], route, None, 49)
+    assert e.value.found == "50 points, limit 49"
+    monkeypatch.setattr(work, "MAX_CLEAN_POINTS", 10)
+    with pytest.raises(TooManyPoints, match="^that ride has too many points to compare$") as e:
+        work.crunch(route, "1", [], route, None, 500)
+    assert e.value.found.endswith(" points after cleaning, limit 10")

@@ -28,7 +28,7 @@ class Settings:
     max_file_bytes: int = 15_000_000
     max_total_bytes: int = 30_000_000
     max_files: int = 5
-    max_points: int = 250_000
+    max_points: int = 500_000  # one every second for almost six days
     compare_seconds: float = 120
     compare_at_once: int = 2
     compare_waiting: int = 4

@@ -118,8 +118,8 @@ class MatchResult:
 class _Step:
     kind: np.ndarray
     idx: np.ndarray
-    score: np.ndarray
-    offd: np.ndarray
+    score: Optional[np.ndarray]
+    offd: Optional[np.ndarray]
     back: np.ndarray
 
 
@@ -219,6 +219,7 @@ def _viterbi(route: PreparedRoute, ride: CleanRide, opt: MatchOptions) -> MatchR
             raise RuntimeError("route matching lost every state")
         loglik += top
         steps.append(_Step(kind, idx, score - top, offd, back))
+        prev.score = prev.offd = None  # only the way back is needed from here on
 
     # ── backtrack ──
     T = len(steps)

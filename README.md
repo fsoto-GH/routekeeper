@@ -42,6 +42,7 @@ Public routes and uploaded files work with no settings at all (leave out `--env-
 - Each comparison runs in its own process. It is stopped after 2 minutes, or when the visitor leaves.
 - Each address can make 10 copies per hour.
 - Uploads are limited to 5 files, 15 MB each and 30 MB together.
+- A ride can have 500,000 GPS points, and 100,000 after stops and extra points are taken out (about 2,500 km). The server log says which of the two refused a ride ("Ride refused: ...").
 - The limits are kept in memory, so run one server process.
 - Without sign-in, public routes are read from `ridewithgps.com/routes/<id>.json`, the address the website itself uses. It is not part of their documented API.
 
