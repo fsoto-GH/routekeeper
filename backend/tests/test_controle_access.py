@@ -65,6 +65,27 @@ def test_skipped_leg_is_a_change(reverse):
     assert spliced(route, a, ("detour",)).length_m == pytest.approx(12000, rel=0.02)
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_a_path_beside_the_road_ends_where_it_joins(reverse, seed):
+    """The path comes within 30 m of the road at a roundabout, 500 m before it meets the route past a corner."""
+    route = route_json([(0, 0), (0, 3000), (-300, 3000), (-300, 6000)])
+    path = [(0, 0), (0, 1000), (45, 1020), (45, 2300), (27, 2500), (24, 2980), (24, 3025), (-60, 3015), (-100, 3000), (-300, 3000), (-300, 6000)]
+    a = compare(route, [ride(path[::-1] if reverse else path, seed=seed)])
+    assert [d.kind for d in a.deviations] == ["detour"]
+    (d,) = a.deviations
+    assert d.route_from_m == pytest.approx(1000, abs=130) and d.route_to_m == pytest.approx(3080, abs=130)
+    (x, y), (x2, y2) = PROJ.to_xy(*np.array([d.rider_latlon[0], d.rider_latlon[-1]]).T)
+    assert abs(x) < 14 and y < 1020 and x2 < -20 and abs(y2 - 3000) < 16
+
+
+def test_a_ride_that_stays_beside_the_route_keeps_its_ends():
+    route = route_json([(0, 0), (0, 9000)])
+    path = [(0, 0), (0, 1000), (200, 1100), (200, 2900), (22, 3000), (22, 9000)]
+    (d,) = compare(route, [ride(path, noise=1.0)]).deviations
+    assert d.route_to_m == pytest.approx(3000, abs=60)
+
+
 def test_shop_at_the_controle_is_still_a_stop():
     _, a = compared([(0, 0), (12000, 0)], [(0, 0), (6000, 0), (6000, 150), (6000, 0), (12000, 0)], (6000, 0))
     assert [d.kind for d in a.deviations] == ["controle"]

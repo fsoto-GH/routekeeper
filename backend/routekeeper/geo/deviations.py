@@ -130,6 +130,38 @@ def _smoothed_length(xy: np.ndarray, window: int = 5) -> float:
     return float(np.hypot(*np.diff(sm, axis=0).T).sum())
 
 
+JOINED_M = 12.0      # this close to the route is on the same road
+BESIDE_M = 1000.0    # how far to look for that
+SETTLE_M = 120.0     # and how much further for a better place, such as past a corner that was cut
+SETTLED_M = 5.0      # a place this little closer is not better
+
+
+def _to_joins(dist: np.ndarray, steps: np.ndarray, breaks: np.ndarray, on: np.ndarray, s: int, e: int) -> tuple[int, int]:
+    """Points s..e-1 are off the route. Widen that to where the ride really leaves and joins it.
+
+    The match is on the route again within about 30 m, which a bike path beside the road is long before the
+    two meet. A change that ended there would jump across the road."""
+    def join(at: int, way: int) -> int:
+        if dist[at] <= JOINED_M:
+            return at  # moving a good end would only cost the route its cues there
+        found, i, gone, limit, near = [at], at, 0.0, BESIDE_M, False
+        while 0 <= i + way < len(dist):
+            step = i + 1 if way > 0 else i  # the one between i and the next point
+            gone += float(steps[step])
+            if breaks[step] or gone > limit:
+                break
+            i += way
+            if on[i]:
+                found.append(i)
+                if not near and dist[i] <= JOINED_M:
+                    near, limit = True, gone + SETTLE_M
+        closest = min(float(dist[k]) for k in found)
+        if closest > max(JOINED_M, dist[at] / 2):
+            return at  # it stays beside the route
+        return next(k for k in found if dist[k] <= closest + SETTLED_M)
+    return join(s - 1, -1) + 1, join(e, 1)
+
+
 def _mark(cover: np.ndarray, i: int, j: int, route: PreparedRoute) -> None:
     """Mark route states between i and j, wrapping past the start of a loop.
 
@@ -203,7 +235,15 @@ def analyse(match: MatchResult, controles: Optional[Sequence[Sequence[float]]] =
                 else:
                     _mark(covered, i, j, route)
 
-        for s, e in _runs(kind == OFF):
+        # Two changes with only riding beside the route in between become one.
+        off = kind == OFF
+        for s, e in _runs(off):
+            if s > 0 and e < len(kind) and float(route.advance(int(idx[s - 1]), int(idx[e]))) >= opt.spur_m:
+                if max(float(steps[s : e + 1].sum()), float(route.advance(int(idx[s - 1]), int(idx[e])))) >= opt.min_deviation_m:
+                    s, e = _to_joins(dist, steps, breaks, kind == ON, s, e)
+                    off[s:e] = True
+
+        for s, e in _runs(off):
             if s == 0 or e == len(kind):
                 unmatched_m += float(steps[s + 1 : e].sum()) if e > s + 1 else 0.0
                 continue

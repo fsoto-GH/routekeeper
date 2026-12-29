@@ -36,6 +36,7 @@ All have tests in `backend/tests`. Port these first.
 | Usual road to a control closed, another one ridden | Reported as a normal control stop, with the closed road counted as ridden |
 | Out-and-back leg skipped | Counted as ridden |
 | Leg added at one point (no route section replaced) | Making the copy refused it |
+| Bike path beside the road that joins it later | The change ended where the path came within 30 m of the road, so the copy jumped across |
 
 Also check: a start in the middle of a loop, a reversed ride, a detour across the start/finish, an out-and-back route matched on the right pass, and one ride in several files.
 
