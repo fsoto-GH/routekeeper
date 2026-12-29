@@ -31,6 +31,13 @@ export function linesFeature(lines: LatLon[][]): LineFeature {
   return { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates } };
 }
 
+/** Every line that can be seen, to find out which one was clicked. */
+export function drawnLines({ routeLine, differences }: MapDrawing, rideLines: LatLon[][]): LatLon[][] {
+  const lines = [routeLine, ...differences.features].flatMap(({ geometry: g }) =>
+    g.type === "MultiLineString" ? g.coordinates : g.type === "LineString" ? [g.coordinates] : []);
+  return [...lines.map((line) => line.map(([lon, lat]): LatLon => [lat, lon])), ...rideLines];
+}
+
 /** The route without the sections that the copy leaves out. Those are drawn as removed instead. */
 export function routeFeature({ track, length_m }: Pick<RouteSummary, "track" | "length_m">, differences: Difference[], decisions: Decisions): LineFeature {
   const removed = chosenDifferences(differences, decisions).filter((d) => d.to_m > d.from_m);

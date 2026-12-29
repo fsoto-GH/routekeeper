@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Difference, LatLon } from "../api/types";
 import { boundsOf } from "../lib/geo";
 import { comparison, difference } from "../test/fixture";
-import { controlMarks, differenceFeatures, distanceFeatures, linesFeature, numberMarks, routeFeature, viewBounds } from "./mapData";
+import { changesDrawing, comparisonDrawing, controlMarks, differenceFeatures, distanceFeatures, drawnLines, linesFeature, numberMarks, routeFeature, viewBounds } from "./mapData";
 import { lineLayers } from "./mapStyles";
 import { arrowLayers } from "./arrows";
 import { placeLabels, spreadOffsets, type Point } from "./spread";
@@ -127,5 +127,19 @@ describe("spreading marks", () => {
   it("separates marks that overlap or coincide", () => {
     expect(apart([[0, 0], [10, 0]], 36)).toBe(true);
     expect(apart([[5, 5], [5, 5], [8, 5]], 36)).toBe(true);
+  });
+});
+
+describe("the lines that can be clicked", () => {
+  it("are the route, the ride and the differences", () => {
+    const lines = drawnLines(comparisonDrawing(route, differences, { 3: "use" }), comparison.ride.lines);
+    for (const line of [differences.find((d) => d.n === 3)!.route_line, ...comparison.ride.lines]) expect(lines).toContainEqual(line);
+    expect(lines.flat()).toContainEqual(route.track[1]);
+  });
+
+  it("are the copy and what it left out", () => {
+    const [line, original_line]: LatLon[][] = [[[42.5, -88.5], [42.6, -88.5]], [[42.5, -88.5], [42.5, -88.6]]];
+    const section = { n: 1, from_m: 10, to_m: 20, original_from_m: 10, original_to_m: 20, line, original_line, near: { name: "Start", offset_m: 0 } };
+    expect(drawnLines(changesDrawing(route, [section]), [])).toEqual(expect.arrayContaining([line, original_line]));
   });
 });

@@ -131,6 +131,14 @@
 .rk-control-mark span[data-side='below'] { top: 16px; }
 .rk-control-mark span[data-side='none'] { visibility: hidden; }
 
+/* ── The link that a click on a line offers ── */
+.rk-map .maplibregl-popup { z-index: 6; }
+.rk-map .maplibregl-popup-content { padding: 0; border-radius: var(--rk-radius); background: none; box-shadow: none; }
+.rk-map [class*='popup-anchor-top'] .maplibregl-popup-tip { border-bottom-color: var(--rk-border-strong); }
+.rk-map [class*='popup-anchor-bottom'] .maplibregl-popup-tip { border-top-color: var(--rk-border-strong); }
+.rk-map [class*='popup-anchor-left'] .maplibregl-popup-tip { border-right-color: var(--rk-border-strong); }
+.rk-map [class*='popup-anchor-right'] .maplibregl-popup-tip { border-left-color: var(--rk-border-strong); }
+
 /* ── Phone: keep this block last ── */
 @media (max-width: 700px) {
   .rk-map { border-left: 0; border-bottom: 1px solid var(--rk-border); }

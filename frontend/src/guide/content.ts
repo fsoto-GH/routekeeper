@@ -133,10 +133,11 @@ A change that runs through the start of a loop has to be made by hand on RideWit
         id: "the-map",
         title: "The Map",
         summary: "Colours, arrows and moving around.",
-        keywords: "legend colors colours arrows zoom distance markers resize panel",
+        keywords: "legend colors colours arrows zoom distance markers resize panel google maps street view satellite link",
         body: `
 - On a wide screen, the legend under the map names the lines that are on it. Arrows show the riding direction, and the dots show the distance.
 - Click a number on the map, or a row in the list, to go there. **Show whole route** goes back.
+- Click any line, such as the route or your ride, and then **Open in Google Maps** to see that place there. Google only gets the place when you open the link.
 - On a computer, drag the edge between the list and the map to make the list wider.
 `,
       },

@@ -1,9 +1,10 @@
 /** The live map: MapLibre objects behind a small interface, so React stays out of the way. */
-import { Map as LibreMap, Marker, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import { Map as LibreMap, Marker, Popup, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import type { LatLon } from "../api/types";
 import { metresBetween, type Bounds } from "../lib/geo";
+import { googleMapsLink, nearestOn } from "../lib/onRoute";
 import type { Units } from "../lib/units";
-import { controlFeatures, controlMarks, distanceFeatures, linesFeature, type MapBase, type MapDrawing } from "./mapData";
+import { controlFeatures, controlMarks, distanceFeatures, drawnLines, linesFeature, type MapBase, type MapDrawing } from "./mapData";
 import { ARROW_PIXEL_RATIO, arrowImages, arrowLayers } from "./arrows";
 import { CONTROL_SOURCE, DIFFERENCE_SOURCE, DISTANCE_SOURCE, distanceLayers, FIRST_DISTANCE_LAYER, lineLayers, readToken, RIDE_SOURCE, ROUTE_SOURCE } from "./mapStyles";
 import { placeLabels, spreadOffsets, type Point } from "./spread";
@@ -11,6 +12,8 @@ import { placeLabels, spreadOffsets, type Point } from "./spread";
 const MAX_ZOOM = 16;
 const MARK_GAP_PX = 36;
 const CLICK_REACH_PX = 24;
+/** How far from a line a click still means that line, for a mouse and for a finger. */
+const LINE_REACH_PX = { mouse: 8, finger: 20 };
 const NO_PLACES: MapPlace[] = [];
 
 /** A small mark that can be picked, such as a railroad crossing. */
@@ -57,6 +60,17 @@ function spotElement(): HTMLElement {
   return element;
 }
 
+/** What a click on a line offers. Not a new tab at once, because clicks also happen while moving the map. */
+function linkElement(at: LatLon): HTMLElement {
+  const link = document.createElement("a");
+  link.className = "rk-btn";
+  link.href = googleMapsLink(at);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "Open in Google Maps";
+  return link;
+}
+
 /** Room around the lines, in proportion to the map, and clear of the button at the top. */
 function paddingFor(width: number, height: number) {
   const side = Math.min(160, Math.round(Math.min(width, height) * 0.18));
@@ -74,6 +88,8 @@ export class RideMap {
   private drawn: MapDrawing;
   private drawnUnits: Units;
   private userMoved = false;
+  private overLine = false;
+  private popup: Popup | null = null;
 
   /** Throws when the browser cannot draw the map. */
   constructor(
@@ -126,12 +142,22 @@ export class RideMap {
       this.events.onMoved();
     });
     this.map.on("click", ({ lngLat, point, originalEvent }) => {
-      const onMark = originalEvent.target instanceof Element && originalEvent.target.closest(".rk-number-mark");
-      if (!this.state.placing || onMark) return;
-      const beside = this.map.unproject([point.x + CLICK_REACH_PX, point.y]);
+      if (originalEvent.target instanceof Element && originalEvent.target.closest("button")) return; // a mark
       const at: LatLon = [lngLat.lat, lngLat.lng];
-      this.events.onPlace(at, metresBetween(at, [beside.lat, beside.lng]));
+      const reach = (pixels: number) => {
+        const beside = this.map.unproject([point.x + pixels, point.y]);
+        return metresBetween(at, [beside.lat, beside.lng]);
+      };
+      if (this.state.placing) this.events.onPlace(at, reach(CLICK_REACH_PX));
+      else this.offerLink(at, reach(window.matchMedia("(pointer: coarse)").matches ? LINE_REACH_PX.finger : LINE_REACH_PX.mouse));
     });
+    const lines = lineLayers(readToken).map((l) => l.id);
+    for (const [event, over] of [["mouseenter", true], ["mouseleave", false]] as const) {
+      this.map.on(event, lines, () => {
+        this.overLine = over;
+        this.setCursor();
+      });
+    }
     this.map.on("move", () => this.placeNumbers());
     this.map.on("resize", () => {
       // Behind another screen the map has no size, and nothing to fit.
@@ -145,7 +171,8 @@ export class RideMap {
   update(state: RideMapState): void {
     this.state = state;
     this.map.getCanvas().setAttribute("aria-label", state.label);
-    this.map.getCanvas().style.cursor = state.placing ? "crosshair" : "";
+    this.setCursor();
+    if (state.placing) this.popup?.remove();
     this.map.getContainer().toggleAttribute("data-placing", Boolean(state.placing)); // clicks go through the marks
     this.draw();
     this.drawDistances();
@@ -186,6 +213,20 @@ export class RideMap {
 
   destroy(): void {
     this.map.remove();
+  }
+
+  private setCursor(): void {
+    this.map.getCanvas().style.cursor = this.state.placing ? "crosshair" : this.overLine ? "pointer" : "";
+  }
+
+  /** The next click on the map closes it. */
+  private offerLink(clicked: LatLon, reach_m: number): void {
+    const at = nearestOn(drawnLines(this.state.drawing, this.base.rideLines), clicked, reach_m);
+    if (!at) return;
+    const link = linkElement(at);
+    const popup = new Popup({ closeButton: false, offset: 6, maxWidth: "none" }).setLngLat([at[1], at[0]]).setDOMContent(link).addTo(this.map);
+    link.addEventListener("keydown", (e) => e.key === "Escape" && popup.remove());
+    this.popup = popup;
   }
 
   private draw(): void {
